@@ -5,9 +5,9 @@
 
 A native macOS music player for local collections and mounted NAS libraries. Built with Swift, SwiftUI, AVAudioEngine and Core Audio, with an artwork-driven Liquid Glass interface.
 
-**Apple Silicon · macOS 26+ · Stable 0.16.3**
+**Apple Silicon · macOS 26+ · Stable 0.16.4**
 
-[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.3) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
+[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.4) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
 
 ## Try it
 
@@ -19,7 +19,7 @@ This release uses an ad hoc signature. Prisma Music requires no account or subsc
 
 Adapted from the Windows edition: **Settings → Library → Tag Review** groups missing artists/albums, album spelling variants and possible duplicates. Select tracks and preview a batch correction, including album artist and disc/track numbers. In song lists drag across titles, use Shift + the arrow keys, or press Command-A to select multiple tracks and choose **Batch Tag Editor** from the contextual menu. Only enabled fields change; corrections are kept per field through future scans. **Undo Tag Edits** restores the last edit in the current session, while the individual editor can restore tags from the original file. The editors can also save tags directly to writable FLAC files. The encoded audio is copied without re-encoding.
 
-The scan report can search paths and errors and retry one failed file without losing the other results. Resume an interrupted import with the new-music scan: already imported tracks are skipped during metadata reading, while directories are traversed again. Source relocation verifies the new files with progress and cancellation before changing paths.
+The scan report can search paths and errors and retry one failed file without losing the other results. The new-music scan saves pending folders and discovered tracks per source so it can resume after Prisma reopens. Tracks already imported are skipped. Source relocation verifies the new files with progress and cancellation before changing paths.
 
 SQLite integrity is checked on opening. Prisma retains up to seven daily SQLite snapshots in its data folder, restores a valid snapshot on database corruption, and preserves damaged files for inspection. A snapshot may predate the latest edits; it does not back up audio or artwork files. Manual JSON export remains available. Artist pages include your five most played tracks, based on local play counts, and shortcuts to their songs and albums.
 
@@ -78,7 +78,7 @@ To run the same offline validation as CI, including a release build, signature c
 ./scripts/verify.sh
 ```
 
-For 0.16.3, **112 tests passed locally** and nine optional checks were skipped. The run covered separate scan reports and retries by source, update downloads, and direct PCM playback through a USB output. The 0.16.1 validation also covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
+For 0.16.4, **113 tests passed locally** and ten optional checks were skipped. The run covered resuming a cancelled scan after reopening the saved library, skipping already imported tracks, rejecting a checkpoint from a replaced source, and direct PCM playback through a USB output. The resume tests used temporary folders. The 0.16.1 validation also covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
 
 GitHub Actions runs this check on the standard [macOS 26 Apple Silicon runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), with read-only repository permissions and actions pinned to commit IDs. Each run retains its log and installer for 14 days.
 

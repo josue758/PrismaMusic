@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.4
+
+- Al interrumpir la búsqueda de música nueva, Prisma guarda las carpetas pendientes y las canciones encontradas que aún faltan por importar. Puedes continuar la búsqueda después de cerrar y volver a abrir la app.
+- La reanudación omite las canciones ya guardadas y comprueba que la ubicación siga siendo la misma.
+
 ## 0.16.3
 
 - Pulsa una ubicación de la barra lateral para ver sus canciones. Su menú permite buscar música nueva y abrir el informe de esa fuente.

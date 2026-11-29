@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.3**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.4**.
 
-[Descargar la versión estable 0.16.3 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.3) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.16.4 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.4) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.16.3.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.16.4.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -89,7 +89,9 @@ La validación de una colección real encontró los 7.854 archivos de su inventa
 
 **Ajustes → Biblioteca** muestra el progreso y el resumen de lectura. **Mostrar informe de lectura** revela `scan-report.json` en la carpeta de datos, con los totales y las rutas de los archivos que dieron error. El informe se conserva entre sesiones. Es un archivo personal y no debe publicarse junto al código.
 
-Al restaurar un bookmark cuya ruta cambia, se trasladan también las referencias de canciones, playlists, etiquetas editadas y sesión. La cancelación conserva los lotes ya leídos y espera el guardado pendiente.
+Al restaurar un bookmark cuya ruta cambia, se trasladan también las referencias de canciones, playlists, etiquetas editadas y sesión.
+
+Si detienes **Buscar música nueva**, Prisma guarda las canciones ya importadas, las carpetas pendientes y los archivos encontrados que todavía faltan por leer. Pulsa **Continuar buscando canciones nuevas** en el informe o vuelve a abrir Prisma con la búsqueda al iniciar activada. Si el sistema identifica la ubicación como un volumen distinto, Prisma inicia una búsqueda nueva en esa fuente y conserva la biblioteca. Una búsqueda posterior recoge archivos añadidos a carpetas que ya se habían recorrido antes de la pausa.
 
 ## Novedades de la versión 0.5.1
 

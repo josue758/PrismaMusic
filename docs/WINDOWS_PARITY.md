@@ -14,7 +14,7 @@ La adaptación de macOS 0.16.0 usa como referencia Windows **0.65.2**, commit `c
 | Ajustes y visualizador | Búsqueda por tema y restablecimiento por sección. El escenario completo tiene sus propios ajustes de estilo, sensibilidad y 24, 30 o 60 FPS, compartidos con Ajustes. Espectro local de 48 bandas. |
 | Audio y cambios de dispositivo | Selector Core Audio reactivo con salida elegida y activa. Salida estándar del sistema como alternativa, opción de reproducción sin pausas y ReplayGain local. |
 
-El cursor persistente de carpetas en el escaneo de Windows sigue pendiente. macOS vuelve a recorrer los directorios y reutiliza los metadatos ya importados. WASAPI, Miracast, Mica y Argos corresponden a Windows. macOS conserva Core Audio, AirPlay, Liquid Glass y Apple Translation.
+WASAPI, Miracast, Mica y Argos corresponden a Windows. macOS conserva Core Audio, AirPlay, Liquid Glass y Apple Translation.
 
 | Función de Windows | Implementación en Mac |
 | --- | --- |
@@ -22,7 +22,7 @@ El cursor persistente de carpetas en el escaneo de Windows sigue pendiente. macO
 | Edición por lotes y deshacer | Selección con ⌘/Mayús y menú contextual, o selección en la revisión. Vista previa de diez pistas, campos optativos, numeración y deshacer durante la sesión. |
 | Correcciones por campo y recuperar original | Modelo persistente compatible con bibliotecas anteriores; conserva solamente los campos corregidos durante nuevas lecturas. Editor individual con artista del álbum, disco y pista. |
 | Informe consultable y reintento selectivo | Panel nativo con búsqueda de ruta/mensaje, copiar ruta y reintentar uno o todos los archivos fallidos. Conserva las demás incidencias del informe. |
-| Recuperación de importación NAS | Búsqueda incremental reutiliza pistas ya importadas después de una interrupción. Recorre nuevamente las carpetas; no guarda el cursor de carpetas de la implementación Windows. |
+| Recuperación de importación NAS | Desde 0.16.4, la búsqueda incremental guarda las carpetas pendientes y las pistas encontradas que aún faltan por importar. Puede continuar al volver a abrir Prisma y omite las pistas ya importadas. |
 | Reubicar con verificación cancelable | Progreso de archivos, cancelación antes de aplicar y verificación de identidad del destino. Conserva listas, favoritos, correcciones y referencias de reproducción. |
 | SQLite con copias e integridad | Comprobación al abrir, hasta siete copias diarias mediante la API online de SQLite y recuperación automática conservando los archivos dañados. No incluye audio ni carátulas. |
 | Más reproducidas en artista | Cinco pistas según el contador local. Se añaden botones para ir a canciones/álbumes y se respeta el tamaño de portada elegido. |

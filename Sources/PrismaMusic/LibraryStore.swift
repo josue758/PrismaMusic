@@ -170,6 +170,7 @@ final class LibraryStore: NSObject, ObservableObject {
     private var scanCancellation = ScanCancellation()
     private var automaticScanTimer: Timer?
     private var automaticRetryAfter: [String: Date] = [:]
+    private var pausedScanSources: Set<UUID> = []
     private var trackIndex: [String: Int]?
     private var queueIndexCache: [String: Int]?
     private var cachedUpcoming: (revision: Int, currentID: String?, ids: [String])?
@@ -1134,18 +1135,22 @@ final class LibraryStore: NSObject, ObservableObject {
         var unavailable = 0
         var audit = ScanAudit()
         var recovered = Set<URL>()
+        var completedCheckpoints: [URL] = []
         let cancellation = scanCancellation
         let workers = automatic ? min(2, maximumScanWorkers) : maximumScanWorkers
         for source in sources where sourceID == nil || source.id == sourceID {
             if Task.isCancelled || cancellation.isCancelled { break }
+            if automatic && pausedScanSources.contains(source.id) { continue }
             let recursive = preferences.recursiveScan
             let root = source.url
+            let checkpointURL = SourceScanCheckpoint.location(in: dataDirectory, sourceID: source.id)
             let selected = retrying?.issues.map(\.url).filter {
                 (retryURL == nil || $0 == retryURL)
                     && MetadataReader.extensions.contains($0.pathExtension.lowercased())
                     && SourceScanner.isWithin($0, source: root, recursive: recursive)
             }
             if selected?.isEmpty == true { continue }
+            if selected == nil && !automatic { pausedScanSources.remove(source.id) }
             if !automatic {
                 sourceStates[source.id] = "reading"
                 status = "\(t("discovering")) · \(source.name)"
@@ -1167,21 +1172,25 @@ final class LibraryStore: NSObject, ObservableObject {
                 if automatic { excludedPaths.formUnion(automaticRetryAfter.keys) }
                 let knownPaths = excludedPaths
                 report = await Task.detached(priority: .utility) { [weak self] in
-                    SourceScanner.enumerate(
+                    let resume = newOnly ? SourceScanCheckpoint.load(from: checkpointURL) : nil
+                    let saveCheckpoint: ((SourceScanCheckpoint) throws -> Void)? =
+                        newOnly ? { try $0.save(to: checkpointURL) } : nil
+                    return SourceScanner.enumerate(
                         source.url, recursive: recursive, cancellation: cancellation, readModificationDates: false,
-                        excludingKnownPaths: knownPaths
-                    ) { [weak self] count in
-                        guard !automatic else { return }
-                        Task { @MainActor in
-                            guard let self, self.scanning, self.scanCancellation === cancellation,
-                                !cancellation.isCancelled
-                            else { return }
-                            self.scanDiscovered = count
-                            self.status = "\(self.t("discovering")) · \(source.name) · \(count) \(self.t("count"))"
-                        }
-                    }
+                        excludingKnownPaths: knownPaths, resume: resume, saveCheckpoint: saveCheckpoint,
+                        progress: { [weak self] count in
+                            guard !automatic else { return }
+                            Task { @MainActor in
+                                guard let self, self.scanning, self.scanCancellation === cancellation,
+                                    !cancellation.isCancelled
+                                else { return }
+                                self.scanDiscovered = count
+                                self.status = "\(self.t("discovering")) · \(source.name) · \(count) \(self.t("count"))"
+                            }
+                        })
                 }.value
             }
+            if let checkpointError = report.checkpointError { error = checkpointError }
             audit.discovered += report.files.count + report.knownFiles
             audit.unchanged += report.knownFiles
             if !report.complete {
@@ -1274,6 +1283,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 save()
             }
             guard !Task.isCancelled, !cancellation.isCancelled else {
+                if newOnly { pausedScanSources.insert(source.id) }
                 sourceStates[source.id] = "scanCancelled"
                 break
             }
@@ -1284,6 +1294,9 @@ final class LibraryStore: NSObject, ObservableObject {
                 }
                 return SourceScanner.canReconcile(report, cancelled: cancellation.isCancelled)
             }.value
+            if selected == nil, reconciled, scanProcessed == files.count {
+                completedCheckpoints.append(checkpointURL)
+            }
             if retrying != nil || newOnly {
                 sourceStates[source.id] = reconciled ? "ready" : "offline"
                 if !reconciled && report.complete { unavailable += 1 }
@@ -1300,8 +1313,14 @@ final class LibraryStore: NSObject, ObservableObject {
             if !automatic { save() }
         }
         if !automatic { save() }
-        if !automatic || audit.imported > 0 {
-            do { try await persistence.flush() } catch { self.error = error.localizedDescription }
+        if !automatic || audit.imported > 0 || !completedCheckpoints.isEmpty {
+            do {
+                try await persistence.flush()
+                let completed = completedCheckpoints
+                await Task.detached(priority: .utility) {
+                    for url in completed { try? FileManager.default.removeItem(at: url) }
+                }.value
+            } catch { self.error = error.localizedDescription }
         }
         for url in recovered { automaticRetryAfter[url.path] = nil }
         let retryAt = Date().addingTimeInterval(5 * 60)
@@ -1429,6 +1448,8 @@ final class LibraryStore: NSObject, ObservableObject {
                 && !sources.contains { SourceScanner.isWithin(track.url, source: $0.url) }
         }
         sourceStates.removeValue(forKey: source.id)
+        pausedScanSources.remove(source.id)
+        try? FileManager.default.removeItem(at: SourceScanCheckpoint.location(in: dataDirectory, sourceID: source.id))
         if let id = currentID, !tracks.contains(where: { $0.id == id }) {
             player?.stop()
             currentID = nil

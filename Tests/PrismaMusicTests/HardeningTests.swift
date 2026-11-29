@@ -463,7 +463,8 @@ final class HardeningTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         for i in 0..<100 { try Data().write(to: root.appendingPathComponent("\(i).flac")) }
         let count = Atomic<Int>(-1)
-        let report = SourceScanner.enumerate(root, recursive: true) { count.store($0, ordering: .relaxed) }
+        let report = SourceScanner.enumerate(
+            root, recursive: true, progress: { count.store($0, ordering: .relaxed) })
         XCTAssertTrue(report.complete)
         XCTAssertEqual(count.load(ordering: .relaxed), 100)
         let cancellation = ScanCancellation()
@@ -502,6 +503,82 @@ final class HardeningTests: XCTestCase {
 
         await store.scan(force: true)
         XCTAssertNil(store.track(for: missing.path))
+    }
+
+    @MainActor
+    func testInterruptedIncrementalScanResumesFromDiskInReopenedLibrary() async throws {
+        let root = try temporary().resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let state = root.appendingPathComponent("State")
+        let music = root.appendingPathComponent("Music", isDirectory: true)
+        let subfolder = music.appendingPathComponent("Albums", isDirectory: true)
+        try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: true)
+        let imported = music.appendingPathComponent("imported.m4a")
+        let discovered = music.appendingPathComponent("discovered.m4a")
+        let pending = subfolder.appendingPathComponent("pending.m4a")
+        let afterPause = music.appendingPathComponent("added-later.m4a")
+        try FileManager.default.copyItem(at: demo, to: imported)
+
+        let initial = LibraryStore(directory: state, autoStart: false)
+        await initial.addSources([music])
+        let source = try XCTUnwrap(initial.sources.first)
+        let existing = try XCTUnwrap(initial.track(for: imported.path))
+        try await initial.prepareForTermination()
+
+        for file in [discovered, pending] { try FileManager.default.copyItem(at: demo, to: file) }
+        let checkpointURL = SourceScanCheckpoint.location(in: state, sourceID: source.id)
+        let cancellation = ScanCancellation()
+        let interrupted = SourceScanner.enumerate(
+            source.url, recursive: initial.preferences.recursiveScan, cancellation: cancellation,
+            saveCheckpoint: { checkpoint in
+                try checkpoint.save(to: checkpointURL)
+                cancellation.cancel()
+            })
+        XCTAssertFalse(interrupted.complete)
+        let checkpoint = try XCTUnwrap(SourceScanCheckpoint.load(from: checkpointURL))
+        XCTAssertEqual(checkpoint.pending.map(\.path), [subfolder.path])
+        XCTAssertEqual(Set(checkpoint.files.map(\.url.path)), [discovered.path, imported.path])
+        try FileManager.default.copyItem(at: demo, to: afterPause)
+
+        let reopened = LibraryStore(directory: state, autoStart: false)
+        let restoredRoot = try XCTUnwrap(reopened.sources.first?.url)
+        var expected = existing
+        expected.url = restoredRoot.appendingPathComponent(imported.lastPathComponent)
+        let discoveredPath = restoredRoot.appendingPathComponent(discovered.lastPathComponent).path
+        let pendingPath = restoredRoot.appendingPathComponent("Albums")
+            .appendingPathComponent(pending.lastPathComponent).path
+        let afterPausePath = restoredRoot.appendingPathComponent(afterPause.lastPathComponent).path
+        await reopened.scanNewMusic()
+        XCTAssertEqual(reopened.track(for: expected.id), expected)
+        XCTAssertNotNil(reopened.track(for: discoveredPath))
+        XCTAssertNotNil(reopened.track(for: pendingPath))
+        XCTAssertNil(reopened.track(for: afterPausePath), "Resuming must skip directories already enumerated")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: checkpointURL.path))
+        XCTAssertEqual(reopened.scanAudit?.imported, 2)
+        XCTAssertEqual(reopened.scanAudit?.unchanged, 1)
+
+        await reopened.scanNewMusic()
+        XCTAssertNotNil(reopened.track(for: afterPausePath))
+        XCTAssertEqual(reopened.scanAudit?.imported, 1)
+    }
+
+    func testCheckpointIsDiscardedWhenTheSourceDirectoryIsReplaced() throws {
+        let root = try temporary()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let archived = source.appendingPathComponent("old.flac")
+        try Data().write(to: archived)
+        let url = root.appendingPathComponent("checkpoint.json")
+        _ = SourceScanner.enumerate(source, recursive: true, saveCheckpoint: { try $0.save(to: url) })
+        let checkpoint = try XCTUnwrap(SourceScanCheckpoint.load(from: url))
+        try FileManager.default.moveItem(at: source, to: root.appendingPathComponent("archived"))
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let replacement = source.appendingPathComponent("new.flac")
+        try Data().write(to: replacement)
+        let report = SourceScanner.enumerate(source, recursive: true, resume: checkpoint)
+        XCTAssertTrue(report.complete)
+        XCTAssertEqual(report.files.map(\.url.path), [replacement.path])
     }
 
     @MainActor

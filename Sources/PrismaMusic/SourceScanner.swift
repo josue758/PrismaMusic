@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import Synchronization
 
-struct ScannedAudioFile: Sendable {
+struct ScannedAudioFile: Codable, Sendable {
     var url: URL
     var modified: Date?
     var sidecarsKnown = false
@@ -10,7 +10,7 @@ struct ScannedAudioFile: Sendable {
     var lyricsURL: URL?
     var sourceIsNetwork: Bool?
 }
-struct SourceIdentity: Equatable, Sendable {
+struct SourceIdentity: Codable, Equatable, Sendable {
     var device: Int32
     var inode: UInt64
     static func read(_ url: URL) -> Self? {
@@ -21,6 +21,50 @@ struct SourceIdentity: Equatable, Sendable {
         return .init(device: info.st_dev, inode: info.st_ino)
     }
 }
+struct SourceScanCheckpoint: Codable, Sendable {
+    var source: URL
+    var identity: SourceIdentity
+    var recursive: Bool
+    var pending: [URL]
+    var files: [ScannedAudioFile]
+    var knownFiles: Int
+
+    static func location(in directory: URL, sourceID: UUID) -> URL {
+        directory.appendingPathComponent("scan-progress-\(sourceID.uuidString).json")
+    }
+
+    static func load(from url: URL) -> Self? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+
+    func save(to url: URL) throws {
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+    }
+
+    func rebased(to root: URL) -> Self {
+        guard source.path != root.path else { return self }
+        let prefix = source.path.hasSuffix("/") ? source.path : source.path + "/"
+        func relocated(_ url: URL) -> URL? {
+            if url.path == source.path { return root }
+            guard url.path.hasPrefix(prefix) else { return nil }
+            let relativePath = String(url.path.dropFirst(prefix.count))
+            return root.appendingPathComponent(relativePath, isDirectory: url.hasDirectoryPath)
+        }
+        var checkpoint = self
+        checkpoint.source = root
+        checkpoint.pending = pending.compactMap(relocated)
+        checkpoint.files = files.compactMap { file in
+            guard let url = relocated(file.url) else { return nil }
+            var result = file
+            result.url = url
+            result.coverURL = file.coverURL.flatMap(relocated)
+            result.lyricsURL = file.lyricsURL.flatMap(relocated)
+            return result
+        }
+        return checkpoint
+    }
+}
 struct SourceScanReport: Sendable {
     var source: URL
     var identity: SourceIdentity?
@@ -28,6 +72,7 @@ struct SourceScanReport: Sendable {
     var complete: Bool
     var errors: [String]
     var knownFiles = 0
+    var checkpointError: String?
 }
 final class ScanCancellation: @unchecked Sendable {
     private let value = Atomic<Bool>(false)
@@ -38,7 +83,9 @@ enum SourceScanner {
     /// Use directory entries rather than NSURL's bulk attribute prefetch, which can be very slow on SMB.
     static func enumerate(
         _ source: URL, recursive: Bool, cancellation: ScanCancellation = .init(), readModificationDates: Bool = true,
-        excludingKnownPaths knownPaths: Set<String> = [], progress: (@Sendable (Int) -> Void)? = nil
+        excludingKnownPaths knownPaths: Set<String> = [],
+        resume: SourceScanCheckpoint? = nil, saveCheckpoint: ((SourceScanCheckpoint) throws -> Void)? = nil,
+        progress: (@Sendable (Int) -> Void)? = nil
     ) -> SourceScanReport {
         var report = SourceScanReport(source: source, identity: nil, files: [], complete: true, errors: [])
         var lastProgress = Date()
@@ -72,7 +119,8 @@ enum SourceScanner {
         }
         guard let root = info(source) else { return report }
         let network = (try? source.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal).map { !$0 }
-        report.identity = SourceIdentity(device: root.st_dev, inode: root.st_ino)
+        let identity = SourceIdentity(device: root.st_dev, inode: root.st_ino)
+        report.identity = identity
         let rootType = root.st_mode & S_IFMT
         if rootType == S_IFREG {
             if MetadataReader.extensions.contains(source.pathExtension.lowercased()) {
@@ -94,26 +142,63 @@ enum SourceScanner {
             "app", "bundle", "framework", "plugin", "pkg", "xcodeproj", "xcworkspace", "photoslibrary", "musiclibrary",
         ]
         var pending = [source]
+        var retryFolders: [URL] = []
+        if let resume, resume.identity == identity, resume.recursive == recursive {
+            // Resolving the source bookmark can change the display path without changing the directory.
+            let resume = resume.rebased(to: source)
+            pending = resume.pending
+            report.files = resume.files.filter { !knownPaths.contains($0.url.path) }
+            report.knownFiles = resume.knownFiles + resume.files.count - report.files.count
+        }
+        var lastCheckpoint: ContinuousClock.Instant?
+        func checkpoint(final: Bool = false) {
+            guard let saveCheckpoint else { return }
+            let now = ContinuousClock.now
+            if !final, let lastCheckpoint, lastCheckpoint.duration(to: now) < .seconds(5) { return }
+            lastCheckpoint = now
+            do {
+                try saveCheckpoint(
+                    .init(
+                        source: source, identity: identity, recursive: recursive, pending: retryFolders + pending,
+                        files: report.files, knownFiles: report.knownFiles))
+                report.checkpointError = nil
+            } catch {
+                report.checkpointError = error.localizedDescription
+            }
+        }
         while let folder = pending.popLast() {
             if cancellation.isCancelled {
                 report.complete = false
+                pending.append(folder)
                 break
             }
             guard let directory = folder.withUnsafeFileSystemRepresentation({ path in path.flatMap { opendir($0) } })
             else {
-                record(folder, errno)
+                let code = errno
+                // A folder deleted while the scan was paused no longer needs to be visited.
+                if saveCheckpoint != nil, code == ENOENT, folder != source, SourceIdentity.read(source) == identity {
+                    continue
+                }
+                record(folder, code)
+                retryFolders.append(folder)
                 continue
             }
             var audio: [ScannedAudioFile] = []
             var images: [String: URL] = [:]
             var lyrics: [String: URL] = [:]
+            var children: [URL] = []
+            var knownInFolder = 0
+            var readFailed = false
             // Each directory handle is closed before moving to the next folder.
             do {
                 defer { closedir(directory) }
                 while !cancellation.isCancelled {
                     errno = 0
                     guard let entry = readdir(directory) else {
-                        if errno != 0 { record(folder, errno) }
+                        if errno != 0 {
+                            record(folder, errno)
+                            readFailed = true
+                        }
                         break
                     }
                     let length = Int(entry.pointee.d_namlen) + 1
@@ -135,15 +220,18 @@ enum SourceScanner {
                     var attributes: stat?
                     if kind == DT_UNKNOWN {
                         attributes = info(url)
-                        guard let attributes else { continue }
+                        guard let attributes else {
+                            readFailed = true
+                            continue
+                        }
                         let type = attributes.st_mode & S_IFMT
                         kind = type == S_IFDIR ? DT_DIR : type == S_IFREG ? DT_REG : DT_LNK
                     }
                     if kind == DT_DIR {
-                        if recursive && !packages.contains(url.pathExtension.lowercased()) { pending.append(url) }
+                        if recursive && !packages.contains(url.pathExtension.lowercased()) { children.append(url) }
                     } else if kind == DT_REG && MetadataReader.extensions.contains(url.pathExtension.lowercased()) {
                         if knownPaths.contains(url.path) {
-                            report.knownFiles += 1
+                            knownInFolder += 1
                             continue
                         }
                         let value = readModificationDates ? (attributes ?? info(url)) : nil
@@ -162,6 +250,12 @@ enum SourceScanner {
                     }
                 }
             }
+            if saveCheckpoint != nil, readFailed || cancellation.isCancelled {
+                retryFolders.append(folder)
+                continue
+            }
+            pending.append(contentsOf: children)
+            report.knownFiles += knownInFolder
             let cover = ["cover.jpg", "folder.jpg", "cover.png", "Folder.jpg"].compactMap { images[$0] }.first
             for index in audio.indices {
                 audio[index].sourceIsNetwork = network
@@ -171,8 +265,11 @@ enum SourceScanner {
                 audio[index].lyricsURL = lyrics[base + ".lrc"] ?? lyrics[base + ".txt"]
             }
             report.files.append(contentsOf: audio)
+            if !cancellation.isCancelled { checkpoint() }
         }
-        if cancellation.isCancelled || SourceIdentity.read(source) != report.identity { report.complete = false }
+        let sameSource = SourceIdentity.read(source) == identity
+        if cancellation.isCancelled || !sameSource { report.complete = false }
+        if sameSource { checkpoint(final: true) }
         return report
     }
     static func canReconcile(_ report: SourceScanReport, cancelled: Bool) -> Bool {
