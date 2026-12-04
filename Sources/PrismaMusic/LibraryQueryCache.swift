@@ -14,6 +14,7 @@ struct LibraryQueryKey: Hashable {
     var year: String
     var codec: String
     var sampleRate: Int
+    var auditFacet: AudioAuditFacet?
     var section: String
     var sort: String
     var smartPlaylistMonth: Date? = nil
@@ -22,6 +23,7 @@ struct LibraryQueryKey: Hashable {
 }
 final class LibraryQueryCache {
     let tracks: [Track]
+    lazy var audioAudit = AudioLibraryAudit(tracks: tracks)
     lazy var duration: Double = tracks.reduce(0) { $0 + $1.duration }
     lazy var indices = Dictionary(
         tracks.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })

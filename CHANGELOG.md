@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.19.0
+
+- **Análisis de audio** muestra la distribución de códecs, frecuencias y profundidad de bits de la biblioteca.
+- Puedes limitar el análisis por fuente o búsqueda y abrir las canciones de cualquier grupo, incluidas las que tienen datos incompletos.
+
 ## 0.18.0
 
 - **Crear mezcla** en Historial propone canciones más escuchadas, alterna artistas o recupera canciones que llevas al menos 30 días sin escuchar.

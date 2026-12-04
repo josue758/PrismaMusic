@@ -97,6 +97,7 @@ final class LibraryStore: NSObject, ObservableObject {
     @Published var year = ""
     @Published var libraryCodec = ""
     @Published var librarySampleRate = 0
+    @Published var libraryAuditFacet: AudioAuditFacet?
     @Published var sourceFilter: LibrarySourceFilter?
     @Published var section = "home"
     @Published var sort = "title"
@@ -431,10 +432,10 @@ final class LibraryStore: NSObject, ObservableObject {
     var hasActiveFilters: Bool { !search.isEmpty || hasLibraryFacets }
     var hasLibraryFacets: Bool {
         !artist.isEmpty || !genre.isEmpty || !year.isEmpty || !libraryCodec.isEmpty || librarySampleRate != 0
-            || activeSourceFilter != nil
+            || libraryAuditFacet != nil || activeSourceFilter != nil
     }
     var activeSourceFilter: LibrarySourceFilter? {
-        guard section == "songs" || section == "albums" else { return nil }
+        guard section == "songs" || section == "albums" || section == "audioAudit" else { return nil }
         if case .folder(let id) = sourceFilter, !sources.contains(where: { $0.id == id }) { return nil }
         return sourceFilter
     }
@@ -466,6 +467,28 @@ final class LibraryStore: NSObject, ObservableObject {
     var artistCount: Int { statistics.artists.count }
     var libraryBytes: Int64 { statistics.bytes }
     var totalDuration: Double { statistics.duration }
+    var audioAudit: AudioLibraryAudit { results.audioAudit }
+
+    func showAudioAuditSongs(_ facet: AudioAuditFacet) {
+        navigateTo("songs", preservingSearch: true)
+        switch facet {
+        case .codec(let codec): libraryCodec = codec
+        case .sampleRate(let rate): librarySampleRate = rate
+        default: libraryAuditFacet = facet
+        }
+    }
+
+    func audioAuditLabel(_ facet: AudioAuditFacet) -> String {
+        switch facet {
+        case .codec(let codec): return codec
+        case .sampleRate(let rate):
+            return (Double(rate) / 1000).formatted(.number.locale(Locale(identifier: language.rawValue))) + " kHz"
+        case .bitDepth(let depth): return "\(depth) bit"
+        case .lossless: return t("lossless")
+        case .highRateLossless: return t("auditHighRate")
+        case .incomplete: return t("auditIncomplete")
+        }
+    }
     private var results: LibraryQueryCache {
         let playlist = activePlaylist
         let isPlaylist = section.hasPrefix("playlist:")
@@ -473,7 +496,7 @@ final class LibraryStore: NSObject, ObservableObject {
         let sourceURL = selectedLibrarySource?.url
         let key = LibraryQueryKey(
             revision: revision, search: search, artist: artist, genre: genre, year: year, codec: libraryCodec,
-            sampleRate: librarySampleRate, section: section, sort: sort,
+            sampleRate: librarySampleRate, auditFacet: libraryAuditFacet, section: section, sort: sort,
             smartPlaylistMonth: playlist?.rules?.addedThisMonth == true
                 ? Calendar.current.dateInterval(of: .month, for: .now)?.start : nil,
             source: source, sourcePath: sourceURL?.path)
@@ -503,9 +526,10 @@ final class LibraryStore: NSObject, ObservableObject {
         let visible = playlist?.rules == nil && isPlaylist ? base : base.filter {
             $0.hiddenDuplicate != true && Self.matchesSource($0, filter: source, folder: sourceURL)
         }
-        let value = LibraryQuery.filter(
+        let matches = LibraryQuery.filter(
             visible, search: search, artist: artist, genre: genre, year: year, favorites: section == "favorites",
             codec: libraryCodec, sampleRate: librarySampleRate)
+        let value = libraryAuditFacet.map { facet in matches.filter(facet.matches) } ?? matches
         let cache = LibraryQueryCache(tracks: value, albumSort: sort)
         if sectionQueries[cacheSlot] == nil && sectionQueries.count >= 8 {
             sectionQueries.removeAll(keepingCapacity: true)
@@ -856,6 +880,7 @@ final class LibraryStore: NSObject, ObservableObject {
         if !year.isEmpty { year = "" }
         if !libraryCodec.isEmpty { libraryCodec = "" }
         if librarySampleRate != 0 { librarySampleRate = 0 }
+        if libraryAuditFacet != nil { libraryAuditFacet = nil }
     }
     func pickMusic() {
         let open = NSOpenPanel()

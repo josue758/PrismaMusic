@@ -203,6 +203,56 @@ final class LibraryPresentationTests: XCTestCase {
     }
 
     @MainActor
+    func testAudioAuditCountsAndDrillsIntoTheSameScopedTracks() throws {
+        let directory = try root()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        var flac = track("one.flac", "Album Alto")
+        flac.format = "FLAC"
+        flac.sampleRate = 96_000
+        flac.bitDepth = 24
+        flac.sourceIsNetwork = true
+        var aac = track("two.m4a", "Album AAC")
+        aac.format = "M4A · AAC"
+        aac.sampleRate = 44_100
+        aac.sourceIsNetwork = true
+        var unknown = track("three.flac", "Album Incompleto")
+        unknown.format = "FLAC"
+        unknown.sourceIsNetwork = true
+        var hidden = flac
+        hidden.url = directory.appendingPathComponent("hidden.flac")
+        hidden.hiddenDuplicate = true
+        var local = flac
+        local.url = directory.appendingPathComponent("local.flac")
+        local.sourceIsNetwork = false
+        store.tracks = [flac, aac, unknown, hidden, local]
+
+        store.navigateTo("audioAudit")
+        store.sourceFilter = .network
+        store.search = "album"
+        let report = store.audioAudit
+        XCTAssertEqual(report.total, 3)
+        XCTAssertEqual(report.overview.map(\.count), [2, 1, 1])
+        XCTAssertEqual(report.codecs.map(\.facet), [.codec("FLAC"), .codec("AAC")])
+        XCTAssertEqual(report.sampleRates.map(\.facet), [.sampleRate(44_100), .sampleRate(96_000)])
+        XCTAssertEqual(report.bitDepths.map(\.facet), [.bitDepth(24)])
+        for (facet, expected) in [
+            (AudioAuditFacet.bitDepth(24), [flac.id]), (.incomplete, [unknown.id]), (.codec("AAC"), [aac.id]),
+            (.highRateLossless, [flac.id]),
+        ] {
+            store.showAudioAuditSongs(facet)
+            XCTAssertEqual(store.section, "songs")
+            XCTAssertEqual(store.filtered.map(\.id), expected)
+            XCTAssertEqual(store.search, "album")
+            XCTAssertEqual(store.activeSourceFilter, .network)
+        }
+        store.navigateTo("audioAudit", preservingSearch: true)
+        store.tracks[2].sampleRate = 48_000
+        store.tracks[2].bitDepth = 16
+        XCTAssertEqual(store.audioAudit.overview.map(\.count), [2, 1, 0])
+    }
+
+    @MainActor
     func testReturningToLibrarySectionsRefreshesTracksAndPlaylistOrder() throws {
         let directory = try root()
         defer { try? FileManager.default.removeItem(at: directory) }

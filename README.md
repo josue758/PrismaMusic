@@ -5,9 +5,9 @@
 
 A native macOS music player for local collections and mounted NAS libraries. Built with Swift, SwiftUI, AVAudioEngine and Core Audio, with an artwork-driven Liquid Glass interface.
 
-**Apple Silicon · macOS 26+ · Stable 0.18.0**
+**Apple Silicon · macOS 26+ · Stable 0.19.0**
 
-[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.18.0) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
+[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.19.0) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
 
 ## Try it
 
@@ -78,7 +78,7 @@ To run the same offline validation as CI, including a release build, signature c
 ./scripts/verify.sh
 ```
 
-For 0.18.0, **117 tests passed locally** and 12 optional checks were skipped. The run covered ranking tracks by plays, alternating artists, rediscovering older tracks, and excluding hidden or removed tracks from mixes. The 0.16.1 validation covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
+For 0.19.0, **118 tests passed locally** and 12 optional checks were skipped. The run covered codec, sample-rate and bit-depth counts, drill-down with a source and search selected, and refreshing the report after metadata edits. The 0.16.1 validation covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
 
 GitHub Actions runs this check on the standard [macOS 26 Apple Silicon runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), with read-only repository permissions and actions pinned to commit IDs. Each run retains its log and installer for 14 days.
 

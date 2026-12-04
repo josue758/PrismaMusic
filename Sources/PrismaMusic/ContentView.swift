@@ -220,6 +220,7 @@ struct ContentView: View {
                         nav("favorites", "heart")
                         nav("recent", "clock.arrow.circlepath")
                         nav("lossless", "waveform.badge.magnifyingglass")
+                        nav("audioAudit", "chart.bar.xaxis")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
@@ -462,6 +463,13 @@ struct ContentView: View {
                         }
                         if store.section == "recent" && detailedHistory {
                             ListeningHistoryView()
+                        } else if store.section == "audioAudit" {
+                            HStack(alignment: .center) {
+                                SectionHeading(title: store.t("audioAudit"), subtitle: store.songCountText(store.audioAudit.total))
+                                Spacer(minLength: 8)
+                                sourceMenu
+                            }
+                            AudioLibraryAuditView()
                         } else if store.section == "home" && store.search.isEmpty {
                             hero
                             if let track = store.current {
@@ -732,7 +740,9 @@ struct ContentView: View {
         let rate = store.librarySampleRate
         let codecs = store.statistics.codecs
         let rates = store.statistics.sampleRates
-        let picked = [codec.isEmpty ? nil : codec, rate == 0 ? nil : sampleRateLabel(rate)]
+        let facet = store.libraryAuditFacet
+        let picked = [codec.isEmpty ? nil : codec, rate == 0 ? nil : store.audioAuditLabel(.sampleRate(rate)),
+                      facet.map { store.audioAuditLabel($0) }]
             .compactMap { $0 }.joined(separator: " · ")
         return Menu {
             Picker(store.t("format"), selection: $store.libraryCodec) {
@@ -742,9 +752,14 @@ struct ContentView: View {
             }
             Picker(store.t("sampleRate"), selection: $store.librarySampleRate) {
                 Text(store.t("anyValue")).tag(0)
-                ForEach(rates, id: \.self) { Text(sampleRateLabel($0)).tag($0) }
-                if rate != 0 && !rates.contains(rate) { Text(sampleRateLabel(rate)).tag(rate) }
+                ForEach(rates, id: \.self) { Text(store.audioAuditLabel(.sampleRate($0))).tag($0) }
+                if rate != 0 && !rates.contains(rate) { Text(store.audioAuditLabel(.sampleRate(rate))).tag(rate) }
             }
+            if facet != nil {
+                Button(store.t("auditClearFacet")) { store.libraryAuditFacet = nil }
+            }
+            Divider()
+            Button(store.t("audioAudit")) { store.navigateTo("audioAudit", preservingSearch: true) }
         } label: {
             Label(picked.isEmpty ? store.t("audioQuality") : picked, systemImage: "waveform")
                 .font(.system(size: 10)).lineLimit(1).frame(maxWidth: 110)
@@ -752,9 +767,6 @@ struct ContentView: View {
         }.menuStyle(.borderlessButton).prismaGlass(18).fixedSize()
             .help(store.t("audioQuality")).accessibilityLabel(store.t("audioQuality"))
             .accessibilityValue(picked.isEmpty ? store.t("anyValue") : picked)
-    }
-    private func sampleRateLabel(_ rate: Int) -> String {
-        (Double(rate) / 1000).formatted() + " kHz"
     }
     private var sourceMenu: some View {
         Menu {
