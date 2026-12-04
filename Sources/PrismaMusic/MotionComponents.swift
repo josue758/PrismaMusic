@@ -124,7 +124,7 @@ struct FeedbackNotice: Identifiable {
 enum FeedbackUndo {
     case favorite(String, Bool)
     case queue([String])
-    case playlistAddition(UUID, String)
+    case playlistAddition(UUID, Set<String>)
     case playlistRemoval(Playlist, Int)
 }
 struct FeedbackToast: View {

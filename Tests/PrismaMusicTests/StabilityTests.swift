@@ -29,6 +29,30 @@ final class StabilityTests: XCTestCase {
         XCTAssertEqual(restored.playlists, store.playlists)
     }
     @MainActor
+    func testBatchSelectionEnqueuesInOrderAndUndoesPlaylistAdditions() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        let items = (0..<5).map { index in
+            Track(url: directory.appendingPathComponent("\(index).flac"), title: "\(index)", artist: "Artist",
+                  album: "Album", genre: "", year: "", duration: 30)
+        }
+        store.tracks = items
+        store.currentID = items[1].id
+        store.queue = [0, 1, 2, 3].map { items[$0].id }
+        store.enqueue([items[4], items[3], items[1], items[3]], next: true)
+        XCTAssertEqual(store.queue, [0, 1, 4, 3, 2].map { items[$0].id })
+        store.undoFeedback()
+        XCTAssertEqual(store.queue, [0, 1, 2, 3].map { items[$0].id })
+        let playlist = Playlist(name: "Mix", trackIDs: [items[3].id])
+        store.playlists = [playlist]
+        store.add([items[4], items[3], items[2], items[4]], to: playlist)
+        XCTAssertEqual(store.playlists[0].trackIDs, [3, 4, 2].map { items[$0].id })
+        store.undoFeedback()
+        XCTAssertEqual(store.playlists[0].trackIDs, playlist.trackIDs)
+    }
+
+    @MainActor
     func testUpcomingBatchMoveAndUndoKeepPastAndCurrentTracks() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

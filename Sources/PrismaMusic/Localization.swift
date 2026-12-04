@@ -192,6 +192,9 @@ let translations: [String: [String]] = [
     "undoTags": ["Deshacer edición de etiquetas", "Undo tag edits", "Desfazer edição de etiquetas"],
     "previewTags": ["Vista previa de edición", "Edit preview", "Prévia da edição"],
     "batchTags": ["Editar etiquetas por lotes", "Batch Tag Editor", "Editar etiquetas em lote"],
+    "selectionActions": ["Acciones de selección", "Selection actions", "Ações da seleção"],
+    "clearSelection": ["Quitar selección", "Clear selection", "Limpar seleção"],
+    "newPlaylistFromSelection": ["Crear playlist con la selección", "Create playlist from selection", "Criar playlist com a seleção"],
     "batchTagsNote": [
         "Activa los campos que deseas cambiar. La numeración sigue el orden de la selección; se muestran las primeras diez pistas.",
         "Enable the fields you want to change. Numbering follows selection order; the first ten tracks are shown.",

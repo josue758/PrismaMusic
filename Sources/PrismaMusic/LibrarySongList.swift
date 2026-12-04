@@ -24,24 +24,28 @@ struct LibrarySongList: View {
     @State private var editing: Track?
     @State private var selectedIDs = Set<String>()
     @State private var batchEditing = false
+    @State private var namingPlaylist = false
+    @State private var playlistName = ""
+    @State private var playlistTracks: [String] = []
     @FocusState private var keyboardFocused: Bool
     var body: some View {
         ScrollViewReader { proxy in
             LazyVStack(spacing: 3) {
-                HStack(spacing: 10) {
-                    Text("#").frame(width: 22)
-                    Color.clear.frame(width: 40, height: 1)
-                    Text(store.t("title")).frame(maxWidth: .infinity, alignment: .leading)
-                    if showsAlbumColumns {
-                        Text(store.t("album")).frame(width: 140, alignment: .leading)
-                        Text(store.t("year")).frame(width: 38)
+                Group {
+                    if selectedIDs.count > 1 {
+                        selectionBar
+                    } else {
+                        columnHeaders
                     }
-                    Image(systemName: "clock").frame(width: 38)
-                    Color.clear.frame(width: 54, height: 1)
-                }.font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary).padding(.horizontal, 12).padding(
-                    .bottom, 9
-                ).accessibilityHidden(true)
+                }.frame(height: 28).padding(.horizontal, 12).padding(.bottom, 3)
                 ForEach(tracks) { track in row(track) }
+            }
+            .onChange(of: tracks) { _, visible in
+                guard !selectedIDs.isEmpty || selectedID != nil else { return }
+                let ids = Set(visible.map(\.id))
+                selectedIDs.formIntersection(ids)
+                if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
+                if let rangeAnchor, !ids.contains(rangeAnchor) { self.rangeAnchor = nil }
             }
             .onGeometryChange(for: Bool.self) { proxy in
                 proxy.size.width >= 600
@@ -80,6 +84,66 @@ struct LibrarySongList: View {
             .sheet(isPresented: $batchEditing) {
                 BatchTagEditor(tracks: tracks.filter { selectedIDs.contains($0.id) }).environmentObject(store)
             }
+            .alert(store.t("newPlaylistFromSelection"), isPresented: $namingPlaylist) {
+                TextField(store.t("playlistName"), text: $playlistName)
+                Button(store.t("cancel"), role: .cancel) {}
+                Button(store.t("create")) {
+                    let ids = playlistTracks.filter { store.track(for: $0) != nil }
+                    guard !ids.isEmpty else { return }
+                    store.saveManualPlaylist(playlistName, ids: ids)
+                }.disabled(playlistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } message: {
+                Text(store.songCountText(playlistTracks.count))
+            }
+    }
+    private var columnHeaders: some View {
+        HStack(spacing: 10) {
+            Text("#").frame(width: 22)
+            Color.clear.frame(width: 40, height: 1)
+            Text(store.t("title")).frame(maxWidth: .infinity, alignment: .leading)
+            if showsAlbumColumns {
+                Text(store.t("album")).frame(width: 140, alignment: .leading)
+                Text(store.t("year")).frame(width: 38)
+            }
+            Image(systemName: "clock").frame(width: 38)
+            Color.clear.frame(width: 54, height: 1)
+        }.font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+    }
+    private var selectionBar: some View {
+        HStack(spacing: 10) {
+            Label(store.songCountText(selectedIDs.count), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(store.effectiveAccent).font(.caption.monospacedDigit())
+            Spacer(minLength: 0)
+            Menu(store.t("selectionActions")) { selectionActions }
+                .menuStyle(.borderlessButton).fixedSize()
+            Button {
+                selectedIDs = []
+                selectedID = nil
+                rangeAnchor = nil
+            } label: {
+                Image(systemName: "xmark.circle")
+            }.buttonStyle(.plain).help(store.t("clearSelection")).accessibilityLabel(store.t("clearSelection"))
+        }
+    }
+    private var selectedTracks: [Track] { tracks.filter { selectedIDs.contains($0.id) } }
+    @ViewBuilder private var selectionActions: some View {
+        let manual = store.playlists.filter { $0.rules == nil }
+        Button(store.t("playNext")) { store.enqueue(selectedTracks, next: true) }
+        Button(store.t("addQueue")) { store.enqueue(selectedTracks) }
+        Divider()
+        if !manual.isEmpty {
+            Menu(store.t("addToPlaylist")) {
+                ForEach(manual) { playlist in Button(playlist.name) { store.add(selectedTracks, to: playlist) } }
+            }
+        }
+        Button(store.t("newPlaylistFromSelection")) {
+            playlistTracks = selectedTracks.map(\.id)
+            playlistName = ""
+            namingPlaylist = true
+        }
+        Button(store.t("exportPlaylist")) { store.exportPlaylist(selectedTracks) }
+        Divider()
+        Button(store.t("batchTags")) { batchEditing = true }.disabled(store.scanning)
     }
     private func row(_ track: Track) -> some View {
         HStack(spacing: 10) {
@@ -160,7 +224,7 @@ struct LibrarySongList: View {
             .accessibilityAction(named: store.t("play")) { store.play(track, in: tracks) }
             .contextMenu {
                 if selectedIDs.count > 1 && selectedIDs.contains(track.id) {
-                    Button(store.t("batchTags")) { batchEditing = true }.disabled(store.scanning)
+                    selectionActions
                 } else {
                     TrackContextMenu(track: track) { editing = track }
                 }

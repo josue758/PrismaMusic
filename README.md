@@ -5,9 +5,9 @@
 
 A native macOS music player for local collections and mounted NAS libraries. Built with Swift, SwiftUI, AVAudioEngine and Core Audio, with an artwork-driven Liquid Glass interface.
 
-**Apple Silicon · macOS 26+ · Stable 0.16.7**
+**Apple Silicon · macOS 26+ · Stable 0.16.8**
 
-[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.7) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
+[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.8) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
 
 ## Try it
 
@@ -78,7 +78,7 @@ To run the same offline validation as CI, including a release build, signature c
 ./scripts/verify.sh
 ```
 
-For 0.16.7, **113 tests passed locally** and 12 optional checks were skipped. The run verified that codec and sample-rate filters combine with album-artist search, refresh after metadata edits, and can be cleared without losing the query. The 0.16.4 resume tests used temporary folders. The 0.16.1 validation covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
+For 0.16.8, **114 tests passed locally** and 12 optional checks were skipped. The run covered preserving order when enqueuing several tracks and undoing a batch playlist addition while keeping its original tracks. The 0.16.4 resume tests used temporary folders. The 0.16.1 validation covered real NAS FLAC playback during an incremental scan. See [validation](VALIDACION.md) for earlier test runs and their scope.
 
 GitHub Actions runs this check on the standard [macOS 26 Apple Silicon runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), with read-only repository permissions and actions pinned to commit IDs. Each run retains its log and installer for 14 days.
 

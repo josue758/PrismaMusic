@@ -1713,9 +1713,9 @@ final class LibraryStore: NSObject, ObservableObject {
                 restored.insert(currentID, at: min(currentIndex, restored.count))
             }
             queue = restored
-        case .playlistAddition(let id, let track):
+        case .playlistAddition(let id, let added):
             if let i = playlists.firstIndex(where: { $0.id == id }) {
-                playlists[i].trackIDs.removeAll { $0 == track }
+                playlists[i].trackIDs.removeAll(where: added.contains)
                 save()
             }
         case .playlistRemoval(let playlist, let index):
@@ -2335,15 +2335,18 @@ final class LibraryStore: NSObject, ObservableObject {
         postFeedback("playlistCreated", detail: name, icon: "music.note.list")
     }
     func add(_ track: Track, to playlist: Playlist) {
-        if let i = playlists.firstIndex(where: { $0.id == playlist.id }), playlists[i].rules == nil,
-            !playlists[i].trackIDs.contains(track.id)
-        {
-            playlists[i].trackIDs.append(track.id)
-            save()
-            postFeedback(
-                "playlistAdded", detail: playlist.name, icon: "text.badge.plus",
-                undo: .playlistAddition(playlist.id, track.id))
-        }
+        add([track], to: playlist)
+    }
+    func add(_ selection: [Track], to playlist: Playlist) {
+        guard let i = playlists.firstIndex(where: { $0.id == playlist.id && $0.rules == nil }) else { return }
+        var seen = Set(playlists[i].trackIDs)
+        let added = selection.map(\.id).filter { track(for: $0) != nil && seen.insert($0).inserted }
+        guard !added.isEmpty else { return }
+        playlists[i].trackIDs.append(contentsOf: added)
+        save()
+        postFeedback(
+            "playlistAdded", detail: playlists[i].name, icon: "text.badge.plus",
+            undo: .playlistAddition(playlist.id, Set(added)))
     }
     func removePlaylist(_ playlist: Playlist) {
         guard let index = playlists.firstIndex(where: { $0.id == playlist.id }) else { return }
@@ -2370,9 +2373,16 @@ final class LibraryStore: NSObject, ObservableObject {
         }
     }
     func enqueue(_ track: Track, next: Bool = false) {
-        guard track.id != currentID else { return }
+        enqueue([track], next: next)
+    }
+    func enqueue(_ selection: [Track], next: Bool = false) {
+        var seen = Set<String>()
+        let ids = selection.map(\.id).filter {
+            $0 != currentID && track(for: $0) != nil && seen.insert($0).inserted
+        }
+        guard !ids.isEmpty else { return }
         let previous = queue
-        var updated = queue.filter { $0 != track.id }
+        var updated = queue.filter { !seen.contains($0) }
         if next {
             if let currentID, self.track(for: currentID) != nil {
                 let currentIndex: Int
@@ -2382,15 +2392,16 @@ final class LibraryStore: NSObject, ObservableObject {
                     updated.insert(currentID, at: 0)
                     currentIndex = 0
                 }
-                updated.insert(track.id, at: currentIndex + 1)
+                updated.insert(contentsOf: ids, at: currentIndex + 1)
             } else {
-                updated.insert(track.id, at: 0)
+                updated.insert(contentsOf: ids, at: 0)
             }
         } else {
-            updated.append(track.id)
+            updated.append(contentsOf: ids)
         }
         queue = updated
-        postFeedback(next ? "queuedNext" : "queued", detail: track.title, icon: "list.bullet", undo: .queue(previous))
+        let detail = selection.count == 1 ? selection[0].title : songCountText(ids.count)
+        postFeedback(next ? "queuedNext" : "queued", detail: detail, icon: "list.bullet", undo: .queue(previous))
     }
     func removeQueued(_ track: Track) {
         removeQueued(ids: [track.id])

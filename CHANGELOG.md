@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.8
+
+- Al seleccionar varias canciones, puedes ponerlas a continuación, añadirlas a la cola, crear una playlist, añadirlas a una existente o exportarlas como M3U8.
+- Las operaciones usan el orden de la vista. Añadir a la cola o a una playlist admite Deshacer.
+
 ## 0.16.7
 
 - Filtra la biblioteca por códec y frecuencia de muestreo desde **Calidad de audio**. Puedes combinar ambos filtros con la búsqueda y con los demás criterios.
