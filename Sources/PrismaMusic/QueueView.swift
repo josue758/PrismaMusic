@@ -41,7 +41,16 @@ struct QueueView: View {
             HStack {
                 Text(store.t("upNext")).font(.caption.weight(.semibold))
                 Spacer()
-                Text("\(upcoming.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(store.songCountText(upcoming.count)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if store.upcomingDuration > 0 {
+                    let duration = Duration.seconds(store.upcomingDuration)
+                    let clock = duration.formatted(.time(
+                        pattern: store.upcomingDuration >= 3600 ? .hourMinuteSecond : .minuteSecond))
+                    Label(clock, systemImage: "clock").font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+                        .help(store.t("upcomingDuration")).accessibilityLabel(store.t("upcomingDuration"))
+                        .accessibilityValue(clock)
+                }
             }
             if upcoming.isEmpty {
                 Text(store.t("queueEmpty")).font(.caption).foregroundStyle(.secondary)
@@ -52,6 +61,10 @@ struct QueueView: View {
                         if let track = store.track(for: id) {
                             HStack {
                                 trackLabel(track)
+                                if track.duration.isFinite, track.duration > 0 {
+                                    Text(clockText(track.duration)).font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
                                 Button { store.play(track) } label: { Image(systemName: "play.fill") }
                                     .buttonStyle(.plain).accessibilityLabel(store.t("play"))
                             }.tag(id)
@@ -102,6 +115,12 @@ struct QueueView: View {
                     } label: {
                         Label(store.t("saveQueuePlaylist"), systemImage: "music.note.list").font(.caption)
                     }
+                    Spacer(minLength: 0)
+                    Button {
+                        store.removeQueued(ids: Set(upcoming))
+                    } label: {
+                        Image(systemName: "trash")
+                    }.help(store.t("clearUpcoming")).accessibilityLabel(store.t("clearUpcoming"))
                 }
             }.buttonStyle(.glass)
         }.padding(18)

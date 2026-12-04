@@ -5,9 +5,9 @@
 
 A native macOS music player for local collections and mounted NAS libraries. Built with Swift, SwiftUI, AVAudioEngine and Core Audio, with an artwork-driven Liquid Glass interface.
 
-**Apple Silicon · macOS 26+ · Stable 0.16.4**
+**Apple Silicon · macOS 26+ · Stable 0.16.5**
 
-[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.4) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
+[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.5) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
 
 ## Try it
 

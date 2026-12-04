@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.5
+
+- La cola muestra la duración de cada pista y el tiempo total de las próximas canciones.
+- Puedes quitar todas las próximas canciones de una vez con Deshacer. La canción actual sigue en la cola.
+
 ## 0.16.4
 
 - Al interrumpir la búsqueda de música nueva, Prisma guarda las carpetas pendientes y las canciones encontradas que aún faltan por importar. Puedes continuar la búsqueda después de cerrar y volver a abrir la app.

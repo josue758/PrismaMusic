@@ -50,6 +50,15 @@ final class StabilityTests: XCTestCase {
         XCTAssertEqual(store.queue, [0, 1, 2, 4].map { tracks[$0].id })
         store.undoFeedback()
         XCTAssertEqual(store.queue, [0, 1, 3, 5, 2, 4].map { tracks[$0].id })
+        XCTAssertEqual(store.upcomingDuration, 120)
+        store.tracks[5].duration = 90
+        XCTAssertEqual(store.upcomingDuration, 180)
+        store.removeQueued(ids: Set(store.upcomingIDs))
+        XCTAssertEqual(store.queue, [tracks[0].id, tracks[1].id])
+        XCTAssertEqual(store.currentID, tracks[1].id)
+        XCTAssertEqual(store.upcomingDuration, 0)
+        store.undoFeedback()
+        XCTAssertEqual(store.upcomingDuration, 180)
     }
 
     @MainActor

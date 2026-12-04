@@ -173,7 +173,7 @@ final class LibraryStore: NSObject, ObservableObject {
     private var pausedScanSources: Set<UUID> = []
     private var trackIndex: [String: Int]?
     private var queueIndexCache: [String: Int]?
-    private var cachedUpcoming: (revision: Int, currentID: String?, ids: [String])?
+    private var cachedUpcoming: (revision: Int, currentID: String?, ids: [String], duration: Double)?
     private var statisticsCache: LibraryStatistics?
     private var sectionQueries: [String: (key: LibraryQueryKey, result: LibraryQueryCache)] = [:]
     private var orderedTracks: (sort: String, tracks: [Track])?
@@ -2348,14 +2348,22 @@ final class LibraryStore: NSObject, ObservableObject {
     func removeQueued(_ track: Track) {
         removeQueued(ids: [track.id])
     }
-    var upcomingIDs: [String] {
+    var upcomingIDs: [String] { upcomingQueue.ids }
+    var upcomingDuration: Double { upcomingQueue.duration }
+    private var upcomingQueue: (ids: [String], duration: Double) {
         if let cachedUpcoming, cachedUpcoming.revision == revision, cachedUpcoming.currentID == currentID {
-            return cachedUpcoming.ids
+            return (cachedUpcoming.ids, cachedUpcoming.duration)
         }
         let start = currentID.flatMap { queueIndex($0) }.map { $0 + 1 } ?? 0
-        let ids = queue.dropFirst(start).filter { track(for: $0) != nil }
-        cachedUpcoming = (revision, currentID, ids)
-        return ids
+        var ids: [String] = []
+        var duration = 0.0
+        for id in queue.dropFirst(start) {
+            guard let track = track(for: id) else { continue }
+            ids.append(id)
+            if track.duration.isFinite, track.duration > 0 { duration += track.duration }
+        }
+        cachedUpcoming = (revision, currentID, ids, duration)
+        return (ids, duration)
     }
     func removeQueued(ids: Set<String>) {
         let removable = ids.intersection(upcomingIDs)

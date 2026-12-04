@@ -102,6 +102,8 @@ let translations: [String: [String]] = [
     "queueRemoved": ["Quitada de la cola", "Removed from queue", "Removida da fila"],
     "queueReordered": ["Cola reordenada", "Queue reordered", "Fila reordenada"],
     "saveQueuePlaylist": ["Guardar cola como lista", "Save Queue as Playlist", "Salvar fila como lista"],
+    "upcomingDuration": ["Duración de las próximas canciones", "Upcoming track duration", "Duração das próximas músicas"],
+    "clearUpcoming": ["Quitar las próximas canciones", "Clear upcoming tracks", "Remover as próximas músicas"],
     "localTagCorrections": ["Etiquetas corregidas en Prisma", "Tags edited in Prisma", "Etiquetas editadas no Prisma"],
     "writeFileTags": [
         "Guardar también en los archivos FLAC", "Also save to FLAC files", "Salvar também nos arquivos FLAC",
