@@ -205,6 +205,7 @@ struct ListeningStageView: View {
                 .system(size: 10, weight: .medium, design: .monospaced)
             ).tracking(2).foregroundStyle(.secondary)
             Spacer()
+            SleepTimerMenu()
             Button {
                 showLyrics.toggle()
             } label: {

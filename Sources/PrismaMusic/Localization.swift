@@ -690,6 +690,8 @@ let translations: [String: [String]] = [
     "repeatOne": ["Pista actual", "Current Track", "Faixa atual"],
     "remaining": ["restantes", "remaining", "restantes"],
     "cancelTimer": ["Cancelar temporizador", "Cancel timer", "Cancelar temporizador"],
+    "customTimer": ["Duración personalizada", "Custom duration", "Duração personalizada"],
+    "startTimer": ["Iniciar temporizador", "Start timer", "Iniciar temporizador"],
     "recursive": [
         "Incluir subcarpetas al escanear", "Include subfolders when scanning", "Incluir subpastas na leitura",
     ],

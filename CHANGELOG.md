@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.6
+
+- Abre el temporizador desde la luna del reproductor, desde pantalla completa o desde el menú Reproducir.
+- Ajustes permite elegir de 1 a 240 minutos. También puedes detenerte al final de la canción actual. Cambiar de modo sustituye el temporizador anterior.
+
 ## 0.16.5
 
 - La cola muestra la duración de cada pista y el tiempo total de las próximas canciones.

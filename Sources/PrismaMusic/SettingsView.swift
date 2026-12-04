@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var migration: LibraryMigration?
     @State private var query = ""
     @State private var confirmingReset = false
+    @State private var customSleepMinutes = "45"
     private let pages = ["sound", "playback", "library", "metadata", "appearance", "experience", "shortcuts"]
     private let icons = [
         "sound": "slider.vertical.3", "playback": "play.circle", "library": "square.stack", "metadata": "sparkles",
@@ -332,17 +333,31 @@ struct SettingsView: View {
                         store.effectiveAccent)
                 }
                 HStack(spacing: 10) {
-                    ForEach([15, 30, 60, 90], id: \.self) { minutes in
+                    ForEach(LibraryStore.sleepTimerPresets, id: \.self) { minutes in
                         Button("\(minutes) min") { store.setSleepTimer(minutes: minutes) }.buttonStyle(.glass).frame(
                             maxWidth: .infinity)
                     }
                 }
-                if store.sleepDeadline != nil {
+                HStack {
+                    let minutes = Int(customSleepMinutes.trimmingCharacters(in: .whitespaces))
+                    Text(store.t("customTimer"))
+                    Spacer()
+                    TextField("1–240", text: $customSleepMinutes)
+                        .labelsHidden().monospacedDigit().frame(width: 64)
+                        .accessibilityLabel(store.t("customTimer"))
+                        .onSubmit { if let minutes { store.setSleepTimer(minutes: minutes) } }
+                    Text("min").foregroundStyle(.secondary)
+                    Button(store.t("startTimer")) {
+                        if let minutes { store.setSleepTimer(minutes: minutes) }
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(minutes.map(LibraryStore.sleepTimerRange.contains) != true)
+                }
+                if store.sleepTimerActive {
                     HStack {
-                        Label(
-                            "\(clockText(Double(store.sleepRemaining))) \(store.t("remaining"))", systemImage: "timer")
+                        Label(store.sleepTimerStatus, systemImage: "timer")
                         Spacer()
-                        Button(store.t("cancelTimer")) { store.setSleepTimer(minutes: nil) }.buttonStyle(.plain)
+                        Button(store.t("cancelTimer")) { store.cancelSleepTimer() }.buttonStyle(.plain)
                             .foregroundStyle(store.effectiveAccent)
                     }.font(.caption)
                 }

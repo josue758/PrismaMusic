@@ -73,6 +73,36 @@ final class ListeningTests: XCTestCase {
         store.setSleepTimer(minutes: nil)
         XCTAssertNil(store.sleepDeadline)
     }
+
+    @MainActor
+    func testSleepTimerModeChangesAndExpirationPreservesQueue() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        store.setSleepTimer(minutes: 240)
+        XCTAssertEqual(store.sleepRemaining, 14_400)
+        store.setSleepTimer(minutes: 241)
+        XCTAssertEqual(store.sleepRemaining, 14_400)
+        store.stopAfterCurrent = true
+        XCTAssertNil(store.sleepDeadline)
+        XCTAssertEqual(store.sleepRemaining, 0)
+        store.setSleepTimer(minutes: 1)
+        XCTAssertFalse(store.stopAfterCurrent)
+        let expiry = try XCTUnwrap(store.sleepDeadline)
+        store.queue = ["/Music/track.flac"]
+        store.isPlaying = true
+        store.checkSleepTimer(at: expiry.addingTimeInterval(-5))
+        XCTAssertTrue(store.isPlaying)
+        XCTAssertEqual(store.sleepRemaining, 5)
+        store.checkSleepTimer(at: expiry)
+        XCTAssertFalse(store.isPlaying)
+        XCTAssertFalse(store.sleepTimerActive)
+        XCTAssertEqual(store.sleepRemaining, 0)
+        XCTAssertEqual(store.queue, ["/Music/track.flac"])
+        store.stopAfterCurrent = true
+        store.cancelSleepTimer()
+        XCTAssertFalse(store.sleepTimerActive)
+    }
     @MainActor
     func testVersionOneLibraryMigratesWithoutLosingTags() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -204,14 +204,7 @@ struct PlayerBar: View {
             }.frame(maxWidth: .infinity)
             VStack(alignment: .trailing, spacing: 12) {
                 HStack(spacing: 12) {
-                    if store.sleepDeadline != nil {
-                        Button {
-                            store.openSettings("playback")
-                        } label: {
-                            Label(clockText(Double(store.sleepRemaining)), systemImage: "moon").font(
-                                .system(size: 8, design: .monospaced))
-                        }.buttonStyle(.plain).foregroundStyle(store.effectiveAccent)
-                    }
+                    SleepTimerMenu(showsCountdown: true)
                     Button {
                         store.openSettings("sound")
                     } label: {

@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.5**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.6**.
 
-[Descargar la versión estable 0.16.5 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.5) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.16.6 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.6) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.16.5.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.16.6.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -149,7 +149,7 @@ La sala de escucha muestra la calidad del archivo y permite consultar las letras
 - Motor de audio AVAudioEngine con ecualizador de diez bandas, seis presets y modo personalizado, preamplificación y compensación automática de realces. Balance estéreo y velocidad 0,5×–1,5× conservando el tono.
 - Cola editable: reproducir a continuación, añadir, subir/bajar y quitar canciones pendientes.
 - Playlists locales, favoritos, historial de escucha y vista de formatos sin pérdida.
-- Temporizador de sueño (15/30/60/90 minutos), detener después de la canción y continuar o pausar al terminar cada pista.
+- La luna del reproductor y de pantalla completa abre el temporizador. También está en el menú **Reproducir**. Elige 15, 30, 60 o 90 minutos, o detente al terminar la canción actual. En **Ajustes → Reproducción** puedes escribir una duración de 1 a 240 minutos. Elegir un modo sustituye al anterior.
 - Recuperación de la canción y posición en pausa al abrir. Opción de evitar el reposo del sistema mientras se reproduce.
 - Ocho colores, material suave/cristalino, luz ambiental, densidad de filas, tamaño de álbumes, indicadores de calidad y pantalla de inicio configurable.
 - Letras con tamaño configurable, ajuste de sincronización ±10 segundos y seguimiento opcional del verso.

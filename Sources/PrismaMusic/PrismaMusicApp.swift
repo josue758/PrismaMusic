@@ -59,6 +59,8 @@ struct PrismaMusicApp: App {
                 Button(store.t("full")) { store.fullScreen() }.keyboardShortcut("f", modifiers: [.command, .control])
                 Button(store.t("visualizer")) { store.openVisualizerStage() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
+                Divider()
+                Menu(store.t("sleepTimer")) { SleepTimerActions(store: store) }
             }
         }
     }

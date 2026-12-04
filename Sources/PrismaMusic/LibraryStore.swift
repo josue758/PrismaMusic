@@ -117,9 +117,15 @@ final class LibraryStore: NSObject, ObservableObject {
     @Published var inspectedID: String?
     @Published var fetching = false
     @Published var playlists: [Playlist] = [] { didSet { sectionQueries["playlist:"] = nil } }
-    @Published var sleepDeadline: Date?
-    @Published var sleepRemaining = 0
-    @Published var stopAfterCurrent = false { didSet { if stopAfterCurrent != oldValue { verifySuccessor() } } }
+    @Published private(set) var sleepDeadline: Date?
+    @Published private(set) var sleepRemaining = 0
+    @Published var stopAfterCurrent = false {
+        didSet {
+            guard stopAfterCurrent != oldValue else { return }
+            if stopAfterCurrent { setSleepTimer(minutes: nil) }
+            verifySuccessor()
+        }
+    }
     @Published var peak = 0.0
     @Published var preferences = ListeningPreferences() { didSet { preferencesChanged(previous: oldValue) } }
     @Published var settingsPage = "sound"
@@ -1968,14 +1974,7 @@ final class LibraryStore: NSObject, ObservableObject {
         play(list[(nextIndex + list.count) % list.count])
     }
     private func tick() {
-        if let deadline = sleepDeadline {
-            let remaining = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
-            if remaining != sleepRemaining { sleepRemaining = remaining }
-            if deadline <= Date() {
-                sleepDeadline = nil
-                pausePlayback()
-            }
-        }
+        if sleepDeadline != nil { checkSleepTimer(at: .now) }
         let targetEnergy = isPlaying ? min(1, pow(max(0, level), 0.55) * 1.8) : 0
         let energy = ambientEnergy + (targetEnergy - ambientEnergy) * (targetEnergy > ambientEnergy ? 0.20 : 0.075)
         if abs(energy - ambientEnergy) > 0.0005 {
@@ -2223,9 +2222,43 @@ final class LibraryStore: NSObject, ObservableObject {
             self.activity = nil
         }
     }
+    static let sleepTimerPresets = [15, 30, 60, 90]
+    static let sleepTimerRange = 1...240
     func setSleepTimer(minutes: Int?) {
-        sleepDeadline = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
-        sleepRemaining = (minutes ?? 0) * 60
+        if let minutes {
+            guard Self.sleepTimerRange.contains(minutes) else { return }
+            stopAfterCurrent = false
+            sleepRemaining = minutes * 60
+            sleepDeadline = Date().addingTimeInterval(Double(sleepRemaining))
+        } else {
+            sleepDeadline = nil
+            sleepRemaining = 0
+        }
+    }
+    func cancelSleepTimer() {
+        setSleepTimer(minutes: nil)
+        stopAfterCurrent = false
+    }
+    func checkSleepTimer(at now: Date) {
+        guard let sleepDeadline else { return }
+        if now >= sleepDeadline {
+            setSleepTimer(minutes: nil)
+            pausePlayback()
+        } else {
+            let remaining = Int(ceil(sleepDeadline.timeIntervalSince(now)))
+            if remaining != sleepRemaining { sleepRemaining = remaining }
+        }
+    }
+    var sleepTimerActive: Bool { sleepDeadline != nil || stopAfterCurrent }
+    var sleepTimerTime: String? {
+        guard sleepDeadline != nil else { return nil }
+        return Duration.seconds(Double(sleepRemaining)).formatted(.time(
+            pattern: sleepRemaining >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    }
+    var sleepTimerStatus: String {
+        if stopAfterCurrent { return t("stopAfter") }
+        if let time = sleepTimerTime { return "\(time) \(t("remaining"))" }
+        return t("off")
     }
     func openSettings(_ page: String = "sound") {
         settingsPage = page
