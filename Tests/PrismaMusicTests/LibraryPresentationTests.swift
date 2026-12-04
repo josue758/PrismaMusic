@@ -230,6 +230,17 @@ final class LibraryPresentationTests: XCTestCase {
         XCTAssertEqual(store.filtered.map(\.id), [first.id, second.id])
     }
 
+    func testMovingPlaylistSelectionPreservesTrackOrder() {
+        let ids = ["a", "b", "c", "d", "e"]
+        XCTAssertEqual(SongSelection.stepped(["b", "c"], in: ids, up: true), ["b", "c", "a", "d", "e"])
+        XCTAssertEqual(SongSelection.stepped(["b", "d"], in: ids, up: false), ["a", "c", "b", "e", "d"])
+        XCTAssertEqual(SongSelection.stepped(["b", "e"], in: ids, up: false), ids)
+        XCTAssertEqual(SongSelection.reordered(["b", "d"], in: ids, before: nil), ["a", "c", "e", "b", "d"])
+        XCTAssertEqual(SongSelection.reordered(["b", "d"], in: ids, before: "a"), ["b", "d", "a", "c", "e"])
+        XCTAssertNil(SongSelection.reordered(["b", "d"], in: ids, before: "d"))
+        XCTAssertNil(SongSelection.reordered(["b", "removed"], in: ids, before: "a"))
+    }
+
     func testKeyboardSelectionHandlesBoundariesAndChangedResults() {
         let ids = ["a", "b", "c"]
         XCTAssertNil(SongSelection.moved(from: "a", in: [], by: 1))

@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.8**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.9**.
 
-[Descargar la versión estable 0.16.8 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.8) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.16.9 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.9) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.16.8.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.16.9.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -270,6 +270,7 @@ La ficha de cada artista muestra hasta cinco canciones más reproducidas, según
 ### Fuentes, cola y migración
 
 - Selecciona varias canciones con ⌘, Mayús o arrastrando sobre los títulos. **Acciones de selección** y el clic secundario en las canciones seleccionadas permiten enviarlas a la cola, crear o completar una playlist, exportar a M3U8 y editar etiquetas por lotes. Las pistas se añaden en el orden en que aparecen.
+- En **Editar lista**, selecciona varias pistas con ⌘ o Mayús. Usa **Subir**, **Bajar** o arrástralas a otra posición. También puedes quitar el grupo con el botón o la tecla de borrar. Pulsa **Guardar** para aplicar los cambios.
 - En **Canciones** o **Álbumes**, abre **Todas las fuentes** para mostrar el NAS, los archivos locales o una carpeta concreta. Con una carpeta elegida, **Buscar canciones nuevas aquí** limita el escaneo a esa ubicación.
 - En **Calidad de audio**, elige el códec y la frecuencia de muestreo. Los dos criterios se combinan con la búsqueda y con los demás filtros. La búsqueda incluye el artista del álbum. El botón **Limpiar filtros** de la barra conserva la consulta escrita.
 - Puedes abrir las canciones de una fuente desde **Ubicaciones**. Su menú contextual permite buscar música nueva y abrir su informe. En el informe puedes alternar entre una carpeta y el último escaneo general.

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.9
+
+- **Editar lista** permite seleccionar varias canciones y moverlas juntas con las flechas o al arrastrarlas. También puedes quitar la selección en un paso.
+- El editor muestra artista, duración y cantidad de canciones. Los cambios se aplican al pulsar **Guardar**.
+
 ## 0.16.8
 
 - Al seleccionar varias canciones, puedes ponerlas a continuación, añadirlas a la cola, crear una playlist, añadirlas a una existente o exportarlas como M3U8.

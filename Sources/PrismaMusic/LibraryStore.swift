@@ -2433,17 +2433,12 @@ final class LibraryStore: NSObject, ObservableObject {
     @discardableResult
     func moveUpcoming(_ ids: Set<String>, before destination: String?) -> Bool {
         let upcoming = upcomingIDs
-        let moving = upcoming.filter { ids.contains($0) }
-        guard !moving.isEmpty, moving.count == ids.count,
-            destination.map({ upcoming.contains($0) && !ids.contains($0) }) ?? true
+        guard ids.isSubset(of: upcoming), destination.map(upcoming.contains) ?? true,
+            let reordered = SongSelection.reordered(ids, in: queue, before: destination)
         else { return false }
-        var reordered = queue.filter { !ids.contains($0) }
-        let offset = destination.flatMap { reordered.firstIndex(of: $0) } ?? reordered.count
-        reordered.insert(contentsOf: moving, at: offset)
-        guard reordered != queue else { return false }
         let previous = queue
         queue = reordered
-        postFeedback("queueReordered", detail: songCountText(moving.count), icon: "arrow.up.arrow.down",
+        postFeedback("queueReordered", detail: songCountText(ids.count), icon: "arrow.up.arrow.down",
                      undo: .queue(previous))
         return true
     }
