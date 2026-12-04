@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.16.9**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.17.0**.
 
-[Descargar la versión estable 0.16.9 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.16.9) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.17.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.17.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.16.9.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.17.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -277,3 +277,9 @@ La ficha de cada artista muestra hasta cinco canciones más reproducidas, según
 - En **Cola**, selecciona varias pistas de **A continuación** con ⌘ o Mayús. Arrástralas sobre una pista para colocarlas antes de ella o suéltalas al final. Los botones de flecha permiten moverlas con teclado. Puedes deshacer un cambio de orden o una eliminación, y guardar las próximas pistas como una lista.
 - La duración junto al contador suma las próximas pistas. El botón de papelera quita solo las próximas canciones de la cola. Si tienes activados los avisos con Deshacer, puedes recuperar la cola desde el aviso.
 - Para pasar tu biblioteca de Windows a Mac, exporta el JSON de Prisma en Windows y agrega tus carpetas de música en Mac. Luego abre **Ajustes → Biblioteca → Importar biblioteca de Prisma…** y revisa los favoritos, listas, correcciones y rutas reconocidas antes de confirmar. Prisma conserva las correcciones que ya hiciste en Mac y deja pendientes las rutas ambiguas o faltantes.
+
+### Historial de escucha
+
+Abre **Historial** en la barra lateral y elige los últimos 7 o 30 días. El gráfico y los rankings cuentan los inicios de reproducción. La búsqueda filtra por título, artista o álbum. Puedes volver a reproducir una canción que siga en tu biblioteca desde la lista de actividad.
+
+Prisma guarda localmente hasta los 5.000 registros más recientes en `listening-history.json`. El menú del panel permite desactivar el registro o borrar el historial detallado. Los contadores de las pistas y **Escuchado recientemente** se conservan. El registro detallado empieza con 0.17.0 y se guarda por separado de la biblioteca SQLite.

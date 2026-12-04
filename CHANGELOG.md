@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.17.0
+
+- **Historial** registra cada inicio de reproducción y muestra actividad diaria, canciones distintas y rankings de canciones y artistas de los últimos 7 o 30 días.
+- Puedes buscar en los registros, reproducir una canción del historial y desactivar o borrar el registro detallado desde el mismo panel. **Escuchado recientemente** sigue disponible.
+
 ## 0.16.9
 
 - **Editar lista** permite seleccionar varias canciones y moverlas juntas con las flechas o al arrastrarlas. También puedes quitar la selección en un paso.

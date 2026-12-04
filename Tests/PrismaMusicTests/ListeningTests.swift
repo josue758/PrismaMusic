@@ -4,6 +4,48 @@ import XCTest
 @testable import PrismaMusic
 
 final class ListeningTests: XCTestCase {
+    @MainActor
+    func testListeningHistoryReportsRepeatedStartsAndCanBeDisabledAndCleared() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        let now = Date(timeIntervalSince1970: 1_800_055_000)
+        let song = Track(
+            url: directory.appendingPathComponent("one.flac"), title: "Órbita", artist: "Prisma", album: "Cielo",
+            genre: "Ambient", year: "2026", duration: 60, playCount: 4)
+        var other = song
+        other.url = directory.appendingPathComponent("two.flac")
+        other.title = "Tarde"
+        other.artist = "Mar"
+        store.tracks = [song, other]
+        store.save()
+        store.recordListeningStart(other, at: now.addingTimeInterval(-9 * 86_400))
+        store.recordListeningStart(song, at: now.addingTimeInterval(-86_400))
+        store.recordListeningStart(song, at: now)
+        store.recordListeningStart(other, at: now)
+        store.preferences.recordListeningHistory = false
+        store.recordListeningStart(other, at: now)
+        try await store.flushSaving()
+
+        let reopened = LibraryStore(directory: directory, autoStart: false)
+        XCTAssertFalse(reopened.preferences.recordListeningHistory)
+        XCTAssertEqual(reopened.listeningHistory.count, 4)
+        let week = ListeningHistoryReport(events: reopened.listeningHistory, now: now)
+        XCTAssertEqual(week.events.map(\.trackID), [other.id, song.id, song.id])
+        XCTAssertEqual(week.days.map(\.count), [0, 0, 0, 0, 0, 1, 2])
+        XCTAssertEqual(week.uniqueTracks, 2)
+        XCTAssertEqual(week.topTracks.first?.count, 2)
+        XCTAssertEqual(week.topArtists.first?.title, "Prisma")
+        let month = ListeningHistoryReport(events: reopened.listeningHistory, search: "orbita cielo", days: 30, now: now)
+        XCTAssertEqual(month.events.map(\.trackID), [song.id, song.id])
+        XCTAssertEqual(ListeningHistoryReport(events: reopened.listeningHistory, days: 30, now: now).events.count, 4)
+
+        reopened.clearListeningHistory()
+        try await reopened.flushSaving()
+        let cleared = LibraryStore(directory: directory, autoStart: false)
+        XCTAssertTrue(cleared.listeningHistory.isEmpty)
+        XCTAssertEqual(cleared.track(for: song.id)?.playCount, 4)
+    }
     func testHeadroomAndPresetValidation() throws {
         var p = ListeningPreferences()
         p.eqEnabled = true

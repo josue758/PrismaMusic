@@ -25,6 +25,7 @@ final class LibraryPersistence: @unchecked Sendable {
     private let lock = NSLock()
     private var pending: LibrarySnapshot?
     private var pendingFiles: [String: Data] = [:]
+    private var pendingHistory: [ListeningEvent]?
     private var writerScheduled = false
     private var db: OpaquePointer?
     private var assets: ArtworkAssetStore?
@@ -205,6 +206,21 @@ final class LibraryPersistence: @unchecked Sendable {
         scheduleLocked()
         lock.unlock()
     }
+    func loadListeningHistory() throws -> [ListeningEvent] {
+        let url = directory.appendingPathComponent("listening-history.json")
+        do {
+            return Array(try JSONDecoder().decode([ListeningEvent].self, from: Data(contentsOf: url))
+                .suffix(ListeningEvent.maximumCount))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return []
+        }
+    }
+    func writeListeningHistory(_ events: [ListeningEvent]) {
+        lock.lock()
+        pendingHistory = events
+        scheduleLocked()
+        lock.unlock()
+    }
     private func scheduleLocked() {
         guard !writerScheduled else { return }
         writerScheduled = true
@@ -213,7 +229,7 @@ final class LibraryPersistence: @unchecked Sendable {
     private func drain() {
         while true {
             lock.lock()
-            guard pending != nil || !pendingFiles.isEmpty else {
+            guard pending != nil || !pendingFiles.isEmpty || pendingHistory != nil else {
                 writerScheduled = false
                 lock.unlock()
                 return
@@ -222,6 +238,8 @@ final class LibraryPersistence: @unchecked Sendable {
             pending = nil
             let files = pendingFiles
             pendingFiles.removeAll(keepingCapacity: true)
+            let history = pendingHistory
+            pendingHistory = nil
             lock.unlock()
             do {
                 if let openingError { throw openingError }
@@ -229,7 +247,11 @@ final class LibraryPersistence: @unchecked Sendable {
                 for (name, data) in files {
                     try data.write(to: directory.appendingPathComponent(name), options: .atomic)
                 }
-                if snapshot != nil { lastError = nil }
+                if let history {
+                    try JSONEncoder().encode(history).write(
+                        to: directory.appendingPathComponent("listening-history.json"), options: .atomic)
+                }
+                if snapshot != nil || history != nil { lastError = nil }
             } catch {
                 lastError = error
                 lock.lock()

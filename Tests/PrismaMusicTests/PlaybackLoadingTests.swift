@@ -76,6 +76,7 @@ final class PlaybackLoadingTests: XCTestCase {
         XCTAssertFalse(store.playbackLoading)
         XCTAssertEqual(store.currentID, a.id)
         XCTAssertNotNil(store.error)
+        XCTAssertTrue(store.listeningHistory.isEmpty)
     }
     private func directory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -186,6 +186,9 @@ final class LibraryStore: NSObject, ObservableObject {
     private var sectionQueries: [String: (key: LibraryQueryKey, result: LibraryQueryCache)] = [:]
     private var orderedTracks: (sort: String, tracks: [Track])?
     private var recentTracks: [Track]?
+    private(set) var listeningHistory: [ListeningEvent] = []
+    @Published private(set) var listeningHistoryRevision = 0
+    @Published private(set) var listeningHistoryUnreadable = false
     private var recentImports: [Track]?
     private var volumeUnmountObserver: AnyCancellable?
     private var wakeObserver: AnyCancellable?
@@ -635,7 +638,11 @@ final class LibraryStore: NSObject, ObservableObject {
                 guard let self else { return }
                 do {
                     let persistence = self.persistence
-                    let snapshot = try await Task.detached(priority: .utility) { try persistence.load() }.value
+                    let (snapshot, history) = try await Task.detached(priority: .utility) {
+                        let snapshot = try persistence.load()
+                        return (snapshot, Result { try persistence.loadListeningHistory() })
+                    }.value
+                    applyListeningHistory(history)
                     if let data = try? Data(contentsOf: dataDirectory.appendingPathComponent("queue.json")),
                         let queue = try? JSONDecoder().decode(QueueBookmark.self, from: data)
                     {
@@ -658,6 +665,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 restorePlaybackIfNeeded()
             }
         } else {
+            applyListeningHistory(Result { try persistence.loadListeningHistory() })
             do { applyLoaded(try persistence.load(), includeDemo: false) } catch {
                 saveBlocked = true
                 self.error = error.localizedDescription
@@ -791,6 +799,14 @@ final class LibraryStore: NSObject, ObservableObject {
         }
         if let (id, time) = savedPlayback { savedPlayback = (ids[id] ?? id, time) }
         if let old = savedQueue?.ids { savedQueue?.ids = old.map { ids[$0] ?? $0 } }
+        var remappedHistory = false
+        for index in listeningHistory.indices {
+            let id = listeningHistory[index].trackID
+            guard let mapped = ids[id], mapped != id else { continue }
+            listeningHistory[index].trackID = mapped
+            remappedHistory = true
+        }
+        if remappedHistory { saveListeningHistory() }
     }
     func save() {
         guard !saveBlocked else { return }
@@ -1000,7 +1016,7 @@ final class LibraryStore: NSObject, ObservableObject {
     private func finishNASRecovery(_ retry: NASRetry, song: Track) {
         sourceStates[retry.sourceID] = "ready"
         nasRetry = nil
-        play(song, from: retry.position)
+        play(song, from: retry.position, recordHistory: song.id != currentID)
     }
 
     func reconnect(_ retry: NASRetry, server: URL) async throws {
@@ -1773,7 +1789,7 @@ final class LibraryStore: NSObject, ObservableObject {
             self.loadingTrackID = nil
             self.playbackLoadTask = nil
             if resume, let track {
-                self.play(track, from: time)
+                self.play(track, from: time, recordHistory: pending != nil && pending != self.currentID)
             } else if self.usingAirPlay, let track {
                 do {
                     let audio = try self.makePlayer(track, file: nil, output: nil)
@@ -1828,7 +1844,7 @@ final class LibraryStore: NSObject, ObservableObject {
         (player as? AudioPlayback)?.clearSuccessor()
         if nasRetry != nil { nasRetry = nil }
     }
-    func play(_ track: Track, in list: [Track]? = nil, from start: Double = 0) {
+    func play(_ track: Track, in list: [Track]? = nil, from start: Double = 0, recordHistory: Bool = true) {
         if let list {
             queue = shuffle ? [track.id] + list.filter { $0.id != track.id }.map(\.id).shuffled() : list.map(\.id)
         }
@@ -1894,7 +1910,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 self.position = airPlay ? min(track.duration, max(0, start.isFinite ? start : 0)) : audio.currentTime
                 self.loadingTrackID = nil
                 self.playbackLoadTask = nil
-                self.didStartTrack(track)
+                self.didStartTrack(track, recordHistory: recordHistory)
                 if !readsGain { self.updateReplayGain() }
             } catch {
                 guard let self, self.playbackRequest == token, !Task.isCancelled else { return }
@@ -2082,7 +2098,7 @@ final class LibraryStore: NSObject, ObservableObject {
         rememberPlayback()
         if !playbackLoading { next(automatic: true) }
     }
-    private func didStartTrack(_ track: Track) {
+    private func didStartTrack(_ track: Track, recordHistory: Bool = true) {
         if let i = tracks.firstIndex(where: { $0.id == track.id }) {
             var updated = tracks[i]
             updated.lastPlayed = Date()
@@ -2090,6 +2106,7 @@ final class LibraryStore: NSObject, ObservableObject {
             tracks[i] = updated
             save()
         }
+        if recordHistory { recordListeningStart(track) }
         updateActivity()
         updateNowPlaying()
         rememberPlayback()
@@ -2098,6 +2115,32 @@ final class LibraryStore: NSObject, ObservableObject {
             enrichmentTask?.cancel()
             enrichmentTask = Task { await enrich(track) }
         }
+    }
+    private func applyListeningHistory(_ history: Result<[ListeningEvent], Error>) {
+        switch history {
+        case .success(let events):
+            listeningHistory = events
+            listeningHistoryRevision &+= 1
+        case .failure:
+            listeningHistoryUnreadable = true
+        }
+    }
+    func recordListeningStart(_ track: Track, at date: Date = .now) {
+        guard preferences.recordListeningHistory, !listeningHistoryUnreadable, !saveBlocked else { return }
+        listeningHistory.append(.init(track: track, at: date))
+        let excess = listeningHistory.count - ListeningEvent.maximumCount
+        if excess > 0 { listeningHistory.removeFirst(excess) }
+        saveListeningHistory()
+    }
+    func clearListeningHistory() {
+        guard !saveBlocked else { return }
+        listeningHistory.removeAll()
+        listeningHistoryUnreadable = false
+        saveListeningHistory()
+    }
+    private func saveListeningHistory() {
+        listeningHistoryRevision &+= 1
+        persistence.writeListeningHistory(listeningHistory)
     }
     private func updateReplayGain() {
         gainTask?.cancel()

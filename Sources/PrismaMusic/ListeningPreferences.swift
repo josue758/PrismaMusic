@@ -17,6 +17,7 @@ struct ListeningPreferences: Codable, Equatable {
     var gaplessPlayback = true
     var keepAwake = false
     var rememberPosition = true
+    var recordListeningHistory = true
     var startSection = "home"
     var glassStyle = "regular"
     var atmosphere = 0.75
@@ -50,7 +51,7 @@ struct ListeningPreferences: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case outputDeviceUID, directOutput, exclusiveOutput, hasCompletedWelcome, eqEnabled, eqGains, eqPreset, preamp,
             autoHeadroom, replayGain, balance, playbackRate, continueQueue, gaplessPlayback, keepAwake, rememberPosition,
-            startSection, glassStyle,
+            startSection, glassStyle, recordListeningHistory,
             atmosphere, adaptiveArtwork, ambientMotion, artworkPulse, glassTransparency, microInteractions, hoverDepth,
             showFeedback, compactRows, showQuality, albumSize, autoArtwork, autoLyrics, watchMusicFolders,
             recursiveScan, scanWorkers,
@@ -77,6 +78,7 @@ struct ListeningPreferences: Codable, Equatable {
         gaplessPlayback = try values.decodeIfPresent(Bool.self, forKey: .gaplessPlayback) ?? gaplessPlayback
         keepAwake = try values.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? keepAwake
         rememberPosition = try values.decodeIfPresent(Bool.self, forKey: .rememberPosition) ?? rememberPosition
+        recordListeningHistory = try values.decodeIfPresent(Bool.self, forKey: .recordListeningHistory) ?? true
         let savedSection = try values.decodeIfPresent(String.self, forKey: .startSection)
         if let savedSection, savedSection != "immersive" { startSection = savedSection }
         glassStyle = try values.decodeIfPresent(String.self, forKey: .glassStyle) ?? glassStyle

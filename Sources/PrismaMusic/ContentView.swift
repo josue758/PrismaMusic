@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var sourceReport: MusicSource?
     @State private var compactInspector = true
     @State private var narrowLibrary = false
+    @State private var detailedHistory = true
     private var inspectorVisible: Bool { store.showInfo || store.showLyrics || store.showQueue }
     private var inspectorWidth: CGFloat { store.current == nil && !store.showInfo ? 224 : 278 }
     @ViewBuilder private var inspector: some View {
@@ -49,6 +50,7 @@ struct ContentView: View {
         if let id = store.selectedAlbumID, let album = store.albumCollection(id) {
             return store.displayAlbum(album.title)
         }
+        if store.section == "recent" && detailedHistory { return store.t("recentNav") }
         return store.section == "artists" ? store.selectedArtist ?? store.t("artists") : store.t(store.section)
     }
     var body: some View {
@@ -441,7 +443,7 @@ struct ContentView: View {
     }
     private var library: some View {
         VStack(spacing: 12) {
-            if store.tracks.isEmpty {
+            if store.tracks.isEmpty && store.section != "recent" {
                 ContentUnavailableView {
                     Label(store.t("empty"), systemImage: "music.note.house")
                 } description: {
@@ -452,7 +454,15 @@ struct ContentView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        if store.section == "home" && store.search.isEmpty {
+                        if store.section == "recent" {
+                            Picker(store.t("recentNav"), selection: $detailedHistory) {
+                                Text(store.t("recentNav")).tag(true)
+                                Text(store.t("recent")).tag(false)
+                            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 400)
+                        }
+                        if store.section == "recent" && detailedHistory {
+                            ListeningHistoryView()
+                        } else if store.section == "home" && store.search.isEmpty {
                             hero
                             if let track = store.current {
                                 resumeCard(track)
