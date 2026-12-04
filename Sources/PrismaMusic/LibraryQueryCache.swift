@@ -12,6 +12,8 @@ struct LibraryQueryKey: Hashable {
     var artist: String
     var genre: String
     var year: String
+    var codec: String
+    var sampleRate: Int
     var section: String
     var sort: String
     var smartPlaylistMonth: Date? = nil
@@ -62,6 +64,8 @@ struct LibraryStatistics {
     var artists: [String]
     var genres: [String]
     var years: [String]
+    var codecs: [String]
+    var sampleRates: [Int]
     var bytes: Int64 = 0
     var duration: Double = 0
     var withArtwork = 0
@@ -71,11 +75,16 @@ struct LibraryStatistics {
         var artistSet = Set<String>()
         var genreSet = Set<String>()
         var yearSet = Set<String>()
+        var codecSet = Set<String>()
+        var rateSet = Set<Int>()
         for track in tracks {
             albums.insert(AlbumIdentity.key(track))
             artistSet.formUnion(ArtistIdentity.names(track.artist))
             genreSet.insert(track.genre)
             if !track.year.isEmpty { yearSet.insert(track.year) }
+            let codec = track.codecLabel
+            if !codec.isEmpty { codecSet.insert(codec) }
+            if let rate = track.sampleRateHertz { rateSet.insert(rate) }
             bytes += track.fileSize ?? 0
             duration += track.duration
             if track.hasArtwork { withArtwork += 1 }
@@ -85,6 +94,8 @@ struct LibraryStatistics {
         artists = artistSet.sorted()
         genres = genreSet.sorted()
         years = yearSet.sorted().reversed()
+        codecs = codecSet.sorted()
+        sampleRates = rateSet.sorted()
     }
 }
 

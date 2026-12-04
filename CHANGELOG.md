@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.16.7
+
+- Filtra la biblioteca por códec y frecuencia de muestreo desde **Calidad de audio**. Puedes combinar ambos filtros con la búsqueda y con los demás criterios.
+- La búsqueda incluye el artista del álbum. El botón de la barra de filtros limpia los criterios y conserva el texto de la búsqueda.
+
 ## 0.16.6
 
 - Abre el temporizador desde la luna del reproductor, desde pantalla completa o desde el menú Reproducir.

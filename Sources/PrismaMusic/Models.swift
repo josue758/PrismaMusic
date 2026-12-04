@@ -48,6 +48,10 @@ struct Track: Identifiable, Codable, Equatable, Sendable {
         format?.components(separatedBy: "·").last?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             ?? url.pathExtension.uppercased()
     }
+    var sampleRateHertz: Int? {
+        guard let sampleRate, sampleRate.isFinite, sampleRate >= 1, sampleRate <= 1_000_000 else { return nil }
+        return Int(sampleRate.rounded())
+    }
     var isLossless: Bool { format != nil && ["FLAC", "ALAC", "PCM"].contains(codecLabel) }
     var qualitySummary: String {
         [format, bitrate.map { "≈\(Int(($0 / 1000).rounded())) kb/s" }].compactMap { $0 }.joined(separator: " · ")
@@ -64,17 +68,21 @@ struct MusicSource: Identifiable, Codable, Equatable, Sendable {
 enum LibraryQuery {
     static func filter(
         _ tracks: [Track], search: String = "", artist: String = "", genre: String = "", year: String = "",
-        favorites: Bool = false
+        favorites: Bool = false, codec: String = "", sampleRate: Int = 0
     ) -> [Track] {
         let words = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        if words.isEmpty && artist.isEmpty && genre.isEmpty && year.isEmpty && !favorites { return tracks }
+        if words.isEmpty && artist.isEmpty && genre.isEmpty && year.isEmpty && !favorites
+            && codec.isEmpty && sampleRate == 0
+        { return tracks }
         return tracks.filter { track in
             guard !favorites || track.favorite, genre.isEmpty || track.genre == genre,
-                year.isEmpty || track.year == year,
+                year.isEmpty || track.year == year, codec.isEmpty || track.codecLabel == codec,
+                sampleRate == 0 || track.sampleRateHertz == sampleRate,
                 artist.isEmpty || ArtistIdentity.contains(track.artist, name: artist)
             else { return false }
             guard !words.isEmpty else { return true }
-            let haystack = [track.title, track.artist, track.album, track.genre, track.year].joined(separator: " ")
+            let haystack = [track.title, track.artist, track.album, track.genre, track.year, track.albumArtist ?? ""]
+                .joined(separator: " ")
             return words.allSatisfy { haystack.localizedStandardContains($0) }
         }
     }

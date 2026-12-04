@@ -95,6 +95,8 @@ final class LibraryStore: NSObject, ObservableObject {
     @Published var artist = ""
     @Published var genre = ""
     @Published var year = ""
+    @Published var libraryCodec = ""
+    @Published var librarySampleRate = 0
     @Published var sourceFilter: LibrarySourceFilter?
     @Published var section = "home"
     @Published var sort = "title"
@@ -423,7 +425,11 @@ final class LibraryStore: NSObject, ObservableObject {
         statisticsCache = value
         return value
     }
-    var hasActiveFilters: Bool { !search.isEmpty || !artist.isEmpty || !genre.isEmpty || !year.isEmpty || activeSourceFilter != nil }
+    var hasActiveFilters: Bool { !search.isEmpty || hasLibraryFacets }
+    var hasLibraryFacets: Bool {
+        !artist.isEmpty || !genre.isEmpty || !year.isEmpty || !libraryCodec.isEmpty || librarySampleRate != 0
+            || activeSourceFilter != nil
+    }
     var activeSourceFilter: LibrarySourceFilter? {
         guard section == "songs" || section == "albums" else { return nil }
         if case .folder(let id) = sourceFilter, !sources.contains(where: { $0.id == id }) { return nil }
@@ -463,7 +469,8 @@ final class LibraryStore: NSObject, ObservableObject {
         let source = activeSourceFilter
         let sourceURL = selectedLibrarySource?.url
         let key = LibraryQueryKey(
-            revision: revision, search: search, artist: artist, genre: genre, year: year, section: section, sort: sort,
+            revision: revision, search: search, artist: artist, genre: genre, year: year, codec: libraryCodec,
+            sampleRate: librarySampleRate, section: section, sort: sort,
             smartPlaylistMonth: playlist?.rules?.addedThisMonth == true
                 ? Calendar.current.dateInterval(of: .month, for: .now)?.start : nil,
             source: source, sourcePath: sourceURL?.path)
@@ -494,7 +501,8 @@ final class LibraryStore: NSObject, ObservableObject {
             $0.hiddenDuplicate != true && Self.matchesSource($0, filter: source, folder: sourceURL)
         }
         let value = LibraryQuery.filter(
-            visible, search: search, artist: artist, genre: genre, year: year, favorites: section == "favorites")
+            visible, search: search, artist: artist, genre: genre, year: year, favorites: section == "favorites",
+            codec: libraryCodec, sampleRate: librarySampleRate)
         let cache = LibraryQueryCache(tracks: value, albumSort: sort)
         if sectionQueries[cacheSlot] == nil && sectionQueries.count >= 8 {
             sectionQueries.removeAll(keepingCapacity: true)
@@ -818,6 +826,10 @@ final class LibraryStore: NSObject, ObservableObject {
     func waitUntilReady() async { await readyTask?.value }
     func clearFilters() {
         if !search.isEmpty { search = "" }
+        clearLibraryFacets()
+    }
+
+    func clearLibraryFacets() {
         sourceFilter = nil
         clearMetadataFilters()
     }
@@ -826,6 +838,8 @@ final class LibraryStore: NSObject, ObservableObject {
         if !artist.isEmpty { artist = "" }
         if !genre.isEmpty { genre = "" }
         if !year.isEmpty { year = "" }
+        if !libraryCodec.isEmpty { libraryCodec = "" }
+        if librarySampleRate != 0 { librarySampleRate = 0 }
     }
     func pickMusic() {
         let open = NSOpenPanel()

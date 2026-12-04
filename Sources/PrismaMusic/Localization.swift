@@ -783,6 +783,7 @@ let translations: [String: [String]] = [
     "listeningRoom": ["Sala de escucha", "Listening room", "Sala de escuta"],
     "fileInfo": ["Información del archivo", "File information", "Informações do arquivo"],
     "format": ["Formato / códec", "Format / codec", "Formato / codec"],
+    "audioQuality": ["Calidad de audio", "Audio quality", "Qualidade do áudio"],
     "bitrate": ["Bitrate estimado", "Estimated bitrate", "Bitrate estimado"],
     "fileSize": ["Tamaño", "File size", "Tamanho"],
     "sampleRate": ["Frecuencia de muestreo", "Sample rate", "Taxa de amostragem"],

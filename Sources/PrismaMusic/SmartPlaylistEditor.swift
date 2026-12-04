@@ -67,10 +67,7 @@ struct SmartPlaylistEditor: View {
             .onAppear {
                 let tracks = store.tracks
                 codecs = Array(Set(tracks.map(\.codecLabel) + [rules.codec]).subtracting([""])).sorted()
-                rates = Array(Set(tracks.compactMap { track -> Int? in
-                    guard let rate = track.sampleRate, rate.isFinite, rate >= 1, rate <= 1_000_000 else { return nil }
-                    return Int(rate.rounded())
-                } + [rules.sampleRate]).subtracting([0])).sorted()
+                rates = Array(Set(tracks.compactMap(\.sampleRateHertz) + [rules.sampleRate]).subtracting([0])).sorted()
             }
             .task(id: normalizedRules) {
                 do { try await Task.sleep(for: .milliseconds(140)) } catch { return }

@@ -228,7 +228,9 @@ struct ContentView: View {
                                 Button(store.t("newSmartPlaylist")) {
                                     smartPlaylistDraft = .init(
                                         rules: .init(search: store.search, artist: store.artist, genre: store.genre,
-                                                     year: store.year, favorites: store.section == "favorites"))
+                                                     year: store.year, codec: store.libraryCodec,
+                                                     sampleRate: store.librarySampleRate,
+                                                     favorites: store.section == "favorites"))
                                 }
                                 Button(store.t("importPlaylist")) { openPlaylistImport() }
                             } label: {
@@ -684,6 +686,7 @@ struct ContentView: View {
             filterMenu("allArtists", selection: $store.artist, values: store.statistics.artists)
             filterMenu("allGenres", selection: $store.genre, values: store.statistics.genres)
             filterMenu("allYears", selection: $store.year, values: store.statistics.years)
+            qualityMenu
             if store.section == "songs" || store.section == "albums" {
                 sourceMenu
             }
@@ -705,14 +708,43 @@ struct ContentView: View {
                     Image(systemName: "arrow.up.arrow.down")
                 }.menuStyle(.borderlessButton).fixedSize().help(store.t("sort"))
             }
-            if !store.artist.isEmpty || !store.genre.isEmpty || !store.year.isEmpty || store.activeSourceFilter != nil {
+            if store.hasLibraryFacets {
                 Button {
-                    store.clearFilters()
+                    store.clearLibraryFacets()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                }.buttonStyle(.plain).help(store.t("clear"))
+                }.buttonStyle(.plain).help(store.t("clear")).accessibilityLabel(store.t("clear"))
             }
         }
+    }
+    private var qualityMenu: some View {
+        let codec = store.libraryCodec
+        let rate = store.librarySampleRate
+        let codecs = store.statistics.codecs
+        let rates = store.statistics.sampleRates
+        let picked = [codec.isEmpty ? nil : codec, rate == 0 ? nil : sampleRateLabel(rate)]
+            .compactMap { $0 }.joined(separator: " · ")
+        return Menu {
+            Picker(store.t("format"), selection: $store.libraryCodec) {
+                Text(store.t("anyValue")).tag("")
+                ForEach(codecs, id: \.self) { Text($0).tag($0) }
+                if !codec.isEmpty && !codecs.contains(codec) { Text(codec).tag(codec) }
+            }
+            Picker(store.t("sampleRate"), selection: $store.librarySampleRate) {
+                Text(store.t("anyValue")).tag(0)
+                ForEach(rates, id: \.self) { Text(sampleRateLabel($0)).tag($0) }
+                if rate != 0 && !rates.contains(rate) { Text(sampleRateLabel(rate)).tag(rate) }
+            }
+        } label: {
+            Label(picked.isEmpty ? store.t("audioQuality") : picked, systemImage: "waveform")
+                .font(.system(size: 10)).lineLimit(1).frame(maxWidth: 110)
+                .padding(.horizontal, 10).padding(.vertical, 9)
+        }.menuStyle(.borderlessButton).prismaGlass(18).fixedSize()
+            .help(store.t("audioQuality")).accessibilityLabel(store.t("audioQuality"))
+            .accessibilityValue(picked.isEmpty ? store.t("anyValue") : picked)
+    }
+    private func sampleRateLabel(_ rate: Int) -> String {
+        (Double(rate) / 1000).formatted() + " kHz"
     }
     private var sourceMenu: some View {
         Menu {
@@ -747,7 +779,7 @@ struct ContentView: View {
             ForEach(values, id: \.self) { value in Button(value) { selection.wrappedValue = value } }
         } label: {
             Text(selection.wrappedValue.isEmpty ? store.t(key) : selection.wrappedValue).font(.system(size: 10))
-                .lineLimit(1).padding(.horizontal, 12).padding(.vertical, 9)
+                .lineLimit(1).frame(maxWidth: 120).padding(.horizontal, 12).padding(.vertical, 9)
         }.menuStyle(.borderlessButton).prismaGlass(18).fixedSize()
     }
     private func albumGrid(limit: Int?) -> some View {

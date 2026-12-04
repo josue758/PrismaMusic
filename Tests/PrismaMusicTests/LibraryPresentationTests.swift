@@ -165,6 +165,44 @@ final class LibraryPresentationTests: XCTestCase {
     }
 
     @MainActor
+    func testAudioQualityFiltersCombineWithSearchAndRefreshAfterEdits() throws {
+        let directory = try root()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        var first = track("one.flac", "Primera")
+        first.albumArtist = "Música del Sur"
+        first.format = "FLAC"
+        first.sampleRate = 96_000
+        var second = track("two.m4a", "Segunda")
+        second.albumArtist = "Música del Sur"
+        second.format = "M4A · ALAC"
+        second.sampleRate = 44_099.999
+        var hidden = track("hidden.wav", "Copia")
+        hidden.format = "WAV · PCM"
+        hidden.sampleRate = 192_000
+        hidden.hiddenDuplicate = true
+        store.tracks = [first, second, hidden]
+        store.navigateTo("albums")
+        store.search = "musica del sur"
+        XCTAssertEqual(store.filtered.map(\.id), [first.id, second.id])
+        XCTAssertEqual(store.statistics.codecs, ["ALAC", "FLAC"])
+        XCTAssertEqual(store.statistics.sampleRates, [44_100, 96_000])
+        store.libraryCodec = "ALAC"
+        store.librarySampleRate = 96_000
+        XCTAssertTrue(store.filtered.isEmpty)
+        XCTAssertTrue(store.hasLibraryFacets)
+        store.librarySampleRate = 44_100
+        XCTAssertEqual(store.filtered.map(\.id), [second.id])
+        XCTAssertEqual(SmartPlaylistRules(codec: "ALAC", sampleRate: 44_100).filter(store.tracks).map(\.id), [second.id])
+        store.tracks[1].sampleRate = 48_000
+        XCTAssertTrue(store.filtered.isEmpty)
+        store.clearLibraryFacets()
+        XCTAssertEqual(store.search, "musica del sur")
+        XCTAssertEqual(store.filtered.map(\.id), [first.id, second.id])
+        XCTAssertFalse(store.hasLibraryFacets)
+    }
+
+    @MainActor
     func testReturningToLibrarySectionsRefreshesTracksAndPlaylistOrder() throws {
         let directory = try root()
         defer { try? FileManager.default.removeItem(at: directory) }
