@@ -44,14 +44,7 @@ struct ListeningHistoryReport: Sendable {
     ) {
         let today = calendar.startOfDay(for: now)
         let dates = (0..<count).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
-        let start = dates.first ?? today
-        let words = search.split(whereSeparator: \.isWhitespace).map(String.init)
-        self.events = events.reversed().filter { event in
-            guard event.startedAt >= start, event.startedAt <= now else { return false }
-            guard !words.isEmpty else { return true }
-            let metadata = [event.title, event.artist, event.album].joined(separator: " ")
-            return words.allSatisfy { metadata.localizedStandardContains($0) }
-        }
+        self.events = Self.matching(events, search: search, days: count, now: now, calendar: calendar)
         let daily = Dictionary(grouping: self.events) { calendar.startOfDay(for: $0.startedAt) }
         days = dates.map { .init(date: $0, count: daily[$0]?.count ?? 0) }
 
@@ -65,6 +58,20 @@ struct ListeningHistoryReport: Sendable {
             for artist in Set(ArtistIdentity.names(event.artist)) { artists[artist, default: 0] += 1 }
         }
         topArtists = Self.rank(artists.map { .init(id: $0.key, title: $0.key, count: $0.value) })
+    }
+
+    static func matching(
+        _ events: [ListeningEvent], search: String, days: Int, now: Date = .now, calendar: Calendar = .current
+    ) -> [ListeningEvent] {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -max(0, days - 1), to: today) ?? today
+        let words = search.split(whereSeparator: \.isWhitespace).map(String.init)
+        return events.reversed().filter { event in
+            guard event.startedAt >= start, event.startedAt <= now else { return false }
+            guard !words.isEmpty else { return true }
+            let metadata = [event.title, event.artist, event.album].joined(separator: " ")
+            return words.allSatisfy { metadata.localizedStandardContains($0) }
+        }
     }
 
     private static func rank(_ values: [Ranking]) -> [Ranking] {

@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.17.0**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.18.0**.
 
-[Descargar la versión estable 0.17.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.17.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.18.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.18.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.17.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.18.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -283,3 +283,5 @@ La ficha de cada artista muestra hasta cinco canciones más reproducidas, según
 Abre **Historial** en la barra lateral y elige los últimos 7 o 30 días. El gráfico y los rankings cuentan los inicios de reproducción. La búsqueda filtra por título, artista o álbum. Puedes volver a reproducir una canción que siga en tu biblioteca desde la lista de actividad.
 
 Prisma guarda localmente hasta los 5.000 registros más recientes en `listening-history.json`. El menú del panel permite desactivar el registro o borrar el historial detallado. Los contadores de las pistas y **Escuchado recientemente** se conservan. El registro detallado empieza con 0.17.0 y se guarda por separado de la biblioteca SQLite.
+
+Pulsa **Historial → Crear mezcla** para previsualizar hasta 10, 25 o 50 canciones. **Más escuchadas** ordena por reproducciones y **Artistas variados** los alterna dentro del periodo seleccionado. **Redescubrir** incluye canciones escuchadas hace al menos 30 días y da prioridad a los favoritos. Puedes añadir la mezcla a la cola, reproducirla según el ajuste de aleatorio o guardar una playlist con el orden de la vista previa.

@@ -7,6 +7,14 @@ struct ListeningHistoryView: View {
     @State private var limit = 40
     @State private var report = ListeningHistoryReport()
     @State private var confirmClear = false
+    @State private var mix: MixSeed?
+
+    private struct MixSeed: Identifiable {
+        let id = UUID()
+        let events: [ListeningEvent]
+        let search: String
+        let days: Int
+    }
 
     private struct Query: Equatable {
         var revision: Int
@@ -75,6 +83,9 @@ struct ListeningHistoryView: View {
         }
         .onChange(of: days) { limit = 40 }
         .onChange(of: store.search) { limit = 40 }
+        .sheet(item: $mix) { seed in
+            ListeningMixView(events: seed.events, search: seed.search, days: seed.days).environmentObject(store)
+        }
         .confirmationDialog(store.t("historyClear"), isPresented: $confirmClear) {
             Button(store.t("historyClear"), role: .destructive) { store.clearListeningHistory() }
         } message: {
@@ -89,6 +100,13 @@ struct ListeningHistoryView: View {
                 Text(store.t("historyMonth")).tag(30)
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 270)
             Spacer()
+            Button {
+                mix = MixSeed(
+                    events: ListeningHistoryReport.matching(store.listeningHistory, search: store.search, days: days),
+                    search: store.search, days: days)
+            } label: {
+                Label(store.t("historyMix"), systemImage: "music.note.list")
+            }.buttonStyle(.glass)
             Menu {
                 Toggle(store.t("historyRecord"), isOn: $store.preferences.recordListeningHistory)
                 Button(store.t("historyClear"), role: .destructive) { confirmClear = true }

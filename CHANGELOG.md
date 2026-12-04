@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.18.0
+
+- **Crear mezcla** en Historial propone canciones más escuchadas, alterna artistas o recupera canciones que llevas al menos 30 días sin escuchar.
+- Puedes previsualizar la mezcla, añadirla a la cola, reproducirla o guardarla como playlist.
+
 ## 0.17.0
 
 - **Historial** registra cada inicio de reproducción y muestra actividad diaria, canciones distintas y rankings de canciones y artistas de los últimos 7 o 30 días.

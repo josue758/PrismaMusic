@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
 	<key>build</key>
-	<string>50</string>
+	<string>51</string>
 	<key>version</key>
-	<string>0.17.0</string>
+	<string>0.18.0</string>
 </dict>
 </plist>

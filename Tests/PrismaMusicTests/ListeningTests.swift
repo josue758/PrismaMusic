@@ -4,6 +4,40 @@ import XCTest
 @testable import PrismaMusic
 
 final class ListeningTests: XCTestCase {
+    func testListeningMixesRankAlternateArtistsAndRediscoverExistingTracks() {
+        let now = Date(timeIntervalSince1970: 1_800_055_000)
+        func track(_ title: String, _ artist: String, playedDaysAgo: Int? = nil) -> Track {
+            Track(
+                url: URL(fileURLWithPath: "/Music/\(title).flac"), title: title, artist: artist, album: "Cielo",
+                genre: "Ambient", year: "2026", duration: 60,
+                lastPlayed: playedDaysAgo.map { now.addingTimeInterval(-Double($0) * 86_400) })
+        }
+        let first = track("Órbita", "Mar", playedDaysAgo: 1)
+        let sameArtist = track("Sol", "Már", playedDaysAgo: 1)
+        let second = track("Círculo", "Rio", playedDaysAgo: 1)
+        let oldest = track("Bruma", "Nube", playedDaysAgo: 70)
+        var favorite = track("Noche", "Nube", playedDaysAgo: 35)
+        favorite.favorite = true
+        let unplayed = track("Eco", "Nube")
+        var hidden = track("Copia", "Rio")
+        hidden.hiddenDuplicate = true
+        let removed = track("Anterior", "Valle")
+        let library = [unplayed, first, hidden, sameArtist, favorite, second, oldest]
+        let events = [first, hidden, removed, sameArtist, first, sameArtist, first, second].map {
+            ListeningEvent(track: $0, at: now)
+        }
+        XCTAssertEqual(ListeningMix.mostPlayed.tracks(from: library, events: events, limit: 2).map(\.id),
+                       [first.id, sameArtist.id])
+        XCTAssertEqual(ListeningMix.varied.tracks(from: library, events: events, limit: 10).map(\.id),
+                       [first.id, second.id, sameArtist.id])
+        XCTAssertEqual(ListeningMix.rediscover.tracks(from: library, events: [], limit: 25, now: now).map(\.id),
+                       [favorite.id, oldest.id])
+        XCTAssertEqual(
+            ListeningMix.rediscover.tracks(from: library, events: [], limit: 25, search: "bruma cielo", now: now).map(\.id),
+            [oldest.id])
+        XCTAssertTrue(ListeningMix.mostPlayed.tracks(from: library, events: [], limit: 10).isEmpty)
+    }
+
     @MainActor
     func testListeningHistoryReportsRepeatedStartsAndCanBeDisabledAndCleared() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
