@@ -4,6 +4,42 @@ import XCTest
 @testable import PrismaMusic
 
 final class ListeningTests: XCTestCase {
+    func testAudioVerificationDecodesSupportedAudioAndReportsMissingAndInvalidFiles() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/PrismaMusic/Resources/Demo/01-Orbita.m4a")
+        let valid = directory.appendingPathComponent("valid.m4a")
+        let invalid = directory.appendingPathComponent("invalid.m4a")
+        let missing = directory.appendingPathComponent("missing.m4a")
+        try FileManager.default.copyItem(at: sample, to: valid)
+        let corrupted = Data("invalid audio".utf8)
+        try corrupted.write(to: invalid)
+        let tracks = [valid, invalid, missing].map {
+            Track(url: $0, title: $0.lastPathComponent, artist: "", album: "", genre: "", year: "", duration: 0)
+        }
+
+        for mode in AudioVerificationMode.allCases {
+            let report = await AudioFileVerification.run(tracks, mode: mode)
+            XCTAssertEqual(report.checked, 3)
+            XCTAssertEqual(report.succeeded, 1)
+            XCTAssertEqual(report.failed, 2)
+            XCTAssertEqual(report.issues.map(\.url), [invalid, missing])
+            XCTAssertEqual(report.issues.last?.reason, .inaccessible)
+        }
+        XCTAssertEqual(try Data(contentsOf: invalid), corrupted)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+
+        let cancelled = await Task.detached {
+            await AudioFileVerification.run(tracks, mode: .complete) { _, _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }.value
+        XCTAssertTrue(cancelled.cancelled)
+        XCTAssertEqual(cancelled.checked, 0)
+    }
+
     func testListeningMixesRankAlternateArtistsAndRediscoverExistingTracks() {
         let now = Date(timeIntervalSince1970: 1_800_055_000)
         func track(_ title: String, _ artist: String, playedDaysAgo: Int? = nil) -> Track {

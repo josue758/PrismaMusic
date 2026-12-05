@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var managingPlaylist: Playlist?
     @State private var playlistImport: PlaylistImport?
     @State private var sourceReport: MusicSource?
+    @State private var audioVerification: AudioVerificationSelection?
     @State private var compactInspector = true
     @State private var narrowLibrary = false
     @State private var detailedHistory = true
@@ -161,6 +162,7 @@ struct ContentView: View {
         .sheet(item: $playlistImport) { PlaylistImportView(preview: $0).environmentObject(store) }
         .sheet(item: $managingPlaylist) { PlaylistManagementView(playlist: $0).environmentObject(store) }
         .sheet(item: $sourceReport) { ScanReportView(sourceID: $0.id).environmentObject(store) }
+        .sheet(item: $audioVerification) { AudioFileVerificationView(selection: $0).environmentObject(store) }
         .alert("Prisma Music", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } }))
         {
             Button("OK") { store.error = nil }
@@ -468,6 +470,11 @@ struct ContentView: View {
                                 SectionHeading(title: store.t("audioAudit"), subtitle: store.songCountText(store.audioAudit.total))
                                 Spacer(minLength: 8)
                                 sourceMenu
+                                Button {
+                                    audioVerification = .init(tracks: store.filtered)
+                                } label: {
+                                    Label(store.t("verifyAudio"), systemImage: "checkmark.shield")
+                                }.buttonStyle(.glass).disabled(store.audioAudit.total == 0)
                             }
                             AudioLibraryAuditView()
                         } else if store.section == "home" && store.search.isEmpty {
@@ -760,6 +767,9 @@ struct ContentView: View {
             }
             Divider()
             Button(store.t("audioAudit")) { store.navigateTo("audioAudit", preservingSearch: true) }
+            Button(store.t("verifyAudio")) {
+                audioVerification = .init(tracks: store.filtered)
+            }.disabled(store.filtered.isEmpty)
         } label: {
             Label(picked.isEmpty ? store.t("audioQuality") : picked, systemImage: "waveform")
                 .font(.system(size: 10)).lineLimit(1).frame(maxWidth: 110)

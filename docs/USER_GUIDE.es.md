@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.19.0**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.20.0**.
 
-[Descargar la versión estable 0.19.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.19.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.20.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.20.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.19.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.20.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -274,6 +274,7 @@ La ficha de cada artista muestra hasta cinco canciones más reproducidas, según
 - En **Canciones** o **Álbumes**, abre **Todas las fuentes** para mostrar el NAS, los archivos locales o una carpeta concreta. Con una carpeta elegida, **Buscar canciones nuevas aquí** limita el escaneo a esa ubicación.
 - En **Calidad de audio**, elige el códec y la frecuencia de muestreo. Los dos criterios se combinan con la búsqueda y con los demás filtros. La búsqueda incluye el artista del álbum. El botón **Limpiar filtros** de la barra conserva la consulta escrita.
 - Abre **Análisis de audio** desde la barra lateral o desde **Calidad de audio**. Puedes limitar el informe a una fuente y usar la búsqueda de la biblioteca. Pulsa un grupo para abrir las canciones correspondientes. **Datos de audio incompletos** reúne pistas sin formato o frecuencia registrados y pistas sin pérdida a las que les falta la profundidad de bits.
+- Usa **Verificar archivos** para revisar las canciones de la fuente o el filtro activo. También está en **Acciones de selección**. **Rápida** decodifica muestras del inicio y del final. **Completa** lee el audio entero en silencio y consume más tiempo y tráfico si la biblioteca está en red. Puedes detener la lectura y guardar un informe de texto con los totales y hasta 500 incidencias. La comprobación lee los archivos y conserva sus etiquetas y los datos de la biblioteca.
 - Puedes abrir las canciones de una fuente desde **Ubicaciones**. Su menú contextual permite buscar música nueva y abrir su informe. En el informe puedes alternar entre una carpeta y el último escaneo general.
 - En **Cola**, selecciona varias pistas de **A continuación** con ⌘ o Mayús. Arrástralas sobre una pista para colocarlas antes de ella o suéltalas al final. Los botones de flecha permiten moverlas con teclado. Puedes deshacer un cambio de orden o una eliminación, y guardar las próximas pistas como una lista.
 - La duración junto al contador suma las próximas pistas. El botón de papelera quita solo las próximas canciones de la cola. Si tienes activados los avisos con Deshacer, puedes recuperar la cola desde el aviso.

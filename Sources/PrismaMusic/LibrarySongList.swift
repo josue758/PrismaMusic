@@ -24,6 +24,7 @@ struct LibrarySongList: View {
     @State private var editing: Track?
     @State private var selectedIDs = Set<String>()
     @State private var batchEditing = false
+    @State private var audioVerification: AudioVerificationSelection?
     @State private var namingPlaylist = false
     @State private var playlistName = ""
     @State private var playlistTracks: [String] = []
@@ -84,6 +85,7 @@ struct LibrarySongList: View {
             .sheet(isPresented: $batchEditing) {
                 BatchTagEditor(tracks: tracks.filter { selectedIDs.contains($0.id) }).environmentObject(store)
             }
+            .sheet(item: $audioVerification) { AudioFileVerificationView(selection: $0).environmentObject(store) }
             .alert(store.t("newPlaylistFromSelection"), isPresented: $namingPlaylist) {
                 TextField(store.t("playlistName"), text: $playlistName)
                 Button(store.t("cancel"), role: .cancel) {}
@@ -142,6 +144,7 @@ struct LibrarySongList: View {
             namingPlaylist = true
         }
         Button(store.t("exportPlaylist")) { store.exportPlaylist(selectedTracks) }
+        Button(store.t("verifyAudio")) { audioVerification = .init(tracks: selectedTracks) }
         Divider()
         Button(store.t("batchTags")) { batchEditing = true }.disabled(store.scanning)
     }

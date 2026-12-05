@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.20.0
+
+- **Verificar archivos** detecta pistas inaccesibles o con errores de decodificación en una fuente, un grupo de Análisis de audio o una selección de canciones.
+- Puedes comprobar muestras del comienzo y del final o decodificar el audio completo en silencio. El informe incluye el progreso, las incidencias y la opción de guardar una copia.
+
 ## 0.19.0
 
 - **Análisis de audio** muestra la distribución de códecs, frecuencias y profundidad de bits de la biblioteca.
