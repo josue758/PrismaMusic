@@ -14,6 +14,7 @@ struct QueueView: View {
     @State private var selected = Set<String>()
     @State private var dropTarget: String?
     @State private var savingPlaylist = false
+    @State private var showingSessions = false
     @State private var playlistName = ""
     private var upcoming: [String] { store.upcomingIDs }
     private var selection: Set<String> { selected.intersection(upcoming) }
@@ -25,6 +26,11 @@ struct QueueView: View {
             HStack {
                 SectionHeading(title: store.t("queue"))
                 Spacer()
+                Button {
+                    showingSessions = true
+                } label: {
+                    Image(systemName: "bookmark.square")
+                }.buttonStyle(.plain).help(store.t("savedSessions")).accessibilityLabel(store.t("savedSessions"))
                 Button { store.showQueue = false } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel(store.t("closeUpdate"))
             }
@@ -125,6 +131,7 @@ struct QueueView: View {
             }.buttonStyle(.glass)
         }.padding(18)
             .onChange(of: upcoming) { _, next in selected.formIntersection(next) }
+            .sheet(isPresented: $showingSessions) { ListeningSessionsView().environmentObject(store) }
             .sheet(isPresented: $savingPlaylist) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(store.t("saveQueuePlaylist")).font(.title2.bold())

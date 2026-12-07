@@ -200,7 +200,7 @@ final class LibraryPersistence: @unchecked Sendable {
         lock.unlock()
     }
     func writeSmallFile(_ name: String, data: Data) {
-        guard ["preferences.json", "playback.json", "queue.json"].contains(name) else { return }
+        guard ["preferences.json", "playback.json", "queue.json", "listening-sessions.json"].contains(name) else { return }
         lock.lock()
         pendingFiles[name] = data
         scheduleLocked()

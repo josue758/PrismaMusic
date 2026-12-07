@@ -1,14 +1,14 @@
 # Prisma Music
 
-Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.21.0**.
+Reproductor nativo para macOS, escrito en Swift y SwiftUI. Versión estable **0.22.0**.
 
-[Descargar la versión estable 0.21.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.21.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
+[Descargar la versión estable 0.22.0 para Apple Silicon](https://github.com/josue758/PrismaMusic/releases/tag/v0.22.0) · [Ver el código](https://github.com/josue758/PrismaMusic)
 
 ## Instalar y probar
 
 Requiere **macOS 26 o posterior**. El instalador incluido contiene una compilación para **Apple Silicon**.
 
-1. Abre `Prisma-Music-0.21.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
+1. Abre `Prisma-Music-0.22.0.dmg` y arrastra **Prisma Music** a **Aplicaciones**.
 2. Abre la aplicación y sigue la bienvenida para elegir idioma, biblioteca y estilo. Incluye tres piezas instrumentales originales de 24 segundos, etiquetadas y listas para reproducir.
 3. Pulsa **Añadir música** o `⌘O`: puedes elegir archivos, carpetas y volúmenes de red.
 4. Haz doble clic en una canción o pulsa el botón de reproducción. También puedes abrir archivos de audio con la aplicación desde Finder.
@@ -279,6 +279,7 @@ La ficha de cada artista muestra hasta cinco canciones más reproducidas, según
 - Puedes abrir las canciones de una fuente desde **Ubicaciones**. Su menú contextual permite buscar música nueva y abrir su informe. En el informe puedes alternar entre una carpeta y el último escaneo general.
 - En **Cola**, selecciona varias pistas de **A continuación** con ⌘ o Mayús. Arrástralas sobre una pista para colocarlas antes de ella o suéltalas al final. Los botones de flecha permiten moverlas con teclado. Puedes deshacer un cambio de orden o una eliminación, y guardar las próximas pistas como una lista.
 - La duración junto al contador suma las próximas pistas. El botón de papelera quita solo las próximas canciones de la cola. Si tienes activados los avisos con Deshacer, puedes recuperar la cola desde el aviso.
+- Abre **Sesiones guardadas** con el icono de marcador en la cola. Ponle nombre a la sesión actual para conservar la pista, su posición, el orden de la cola, el modo aleatorio y la repetición. **Cargar en pausa** sustituye la cola y espera a que pulses Reproducir. Si la pista guardada ya no figura en la biblioteca, Prisma prepara la primera que todavía figure.
 - Para pasar tu biblioteca de Windows a Mac, exporta el JSON de Prisma en Windows y agrega tus carpetas de música en Mac. Luego abre **Ajustes → Biblioteca → Importar biblioteca de Prisma…** y revisa los favoritos, listas, correcciones y rutas reconocidas antes de confirmar. Prisma conserva las correcciones que ya hiciste en Mac y deja pendientes las rutas ambiguas o faltantes.
 
 ### Historial de escucha

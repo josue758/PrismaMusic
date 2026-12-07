@@ -5,6 +5,58 @@ import XCTest
 
 final class ListeningTests: XCTestCase {
     @MainActor
+    func testSavedListeningSessionRestoresPausedQueueAndPosition() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tracks = ["Primera", "Segunda", "Tercera"].map { name in
+            Track(url: directory.appendingPathComponent("\(name).m4a"), title: name, artist: "", album: "",
+                  genre: "", year: "", duration: 90)
+        }
+        let store = LibraryStore(directory: directory, autoStart: false)
+        store.tracks = tracks
+        store.save()
+        XCTAssertFalse(store.saveListeningSession("Sin cola"))
+        store.currentID = tracks[1].id
+        store.position = 22
+        store.shuffle = true
+        store.repeatMode = 1
+        store.queue = [tracks[0].id, tracks[1].id, tracks[2].id]
+        XCTAssertTrue(store.saveListeningSession("  Discos nocturnos "))
+        let saved = try XCTUnwrap(store.savedListeningSessions.first)
+        XCTAssertEqual(saved.name, "Discos nocturnos")
+        try await store.flushSaving()
+
+        let reopened = LibraryStore(directory: directory, autoStart: false, openAudioFile: { _ in
+            XCTFail("Loading a paused session must not open the audio")
+            throw CocoaError(.fileReadUnknown)
+        })
+        XCTAssertEqual(reopened.savedListeningSessions, [saved])
+        reopened.currentID = tracks[2].id
+        reopened.queue = [tracks[2].id]
+        reopened.isPlaying = true
+        let loaded = await reopened.loadListeningSession(saved.id)
+        XCTAssertTrue(loaded)
+        XCTAssertFalse(reopened.isPlaying)
+        XCTAssertEqual(reopened.queue, tracks.map(\.id))
+        XCTAssertEqual(reopened.currentID, tracks[1].id)
+        XCTAssertEqual(reopened.position, 22)
+        XCTAssertTrue(reopened.shuffle)
+        XCTAssertEqual(reopened.repeatMode, 1)
+
+        reopened.tracks.removeAll { $0.id == tracks[1].id }
+        let partial = await reopened.loadListeningSession(saved.id)
+        XCTAssertTrue(partial)
+        XCTAssertEqual(reopened.queue, [tracks[0].id, tracks[2].id])
+        XCTAssertEqual(reopened.currentID, tracks[0].id)
+        XCTAssertEqual(reopened.position, 0)
+        XCTAssertTrue(reopened.renameListeningSession(saved.id, name: "Otra noche"))
+        XCTAssertEqual(reopened.savedListeningSessions.first?.name, "Otra noche")
+        reopened.removeListeningSession(saved.id)
+        try await reopened.flushSaving()
+        XCTAssertTrue(LibraryStore(directory: directory, autoStart: false).savedListeningSessions.isEmpty)
+    }
+
+    @MainActor
     func testRefreshingAudioDetailsUpdatesOnlySelectedTechnicalFields() async throws {
         let state = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)

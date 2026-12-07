@@ -346,6 +346,8 @@ final class LibraryStore: NSObject, ObservableObject {
     private var savedQueue: QueueBookmark?
     private var lastStoredQueue: QueueBookmark?
     private var restoringQueue = false
+    @Published private(set) var savedListeningSessions: [ListeningSession] = []
+    private(set) var listeningSessionsUnreadable = false
     private var queueSaveTask: Task<Void, Never>?
     private var activity: NSObjectProtocol?
     private var lastPlaybackCheckpoint = ContinuousClock.now
@@ -600,6 +602,13 @@ final class LibraryStore: NSObject, ObservableObject {
         if let data = try? Data(contentsOf: dataDirectory.appendingPathComponent("scan-source-reports.json")) {
             sourceScanAudits = (try? JSONDecoder().decode([UUID: ScanAudit].self, from: data)) ?? [:]
         }
+        do {
+            let data = try Data(contentsOf: dataDirectory.appendingPathComponent("listening-sessions.json"))
+            savedListeningSessions = try JSONDecoder().decode([ListeningSession].self, from: data)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        } catch {
+            listeningSessionsUnreadable = true
+        }
         section = preferences.startSection
         if preferences.rememberPosition,
             let data = try? Data(contentsOf: dataDirectory.appendingPathComponent("playback.json")),
@@ -716,8 +725,82 @@ final class LibraryStore: NSObject, ObservableObject {
         defer { restoringQueue = false }
         shuffle = savedQueue.shuffle
         repeatMode = max(0, min(2, savedQueue.repeatMode))
+        queue = availableQueue(savedQueue.ids)
+    }
+
+    private func availableQueue(_ ids: [String]) -> [String] {
         var seen = Set<String>()
-        queue = savedQueue.ids.filter { track(for: $0) != nil && seen.insert($0).inserted }
+        return ids.filter { track(for: $0) != nil && seen.insert($0).inserted }
+    }
+
+    var canSaveListeningSession: Bool {
+        !loading && !quitting && !saveBlocked && !listeningSessionsUnreadable && (currentID != nil || !queue.isEmpty)
+    }
+
+    @discardableResult
+    func saveListeningSession(_ name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSaveListeningSession, !name.isEmpty else { return false }
+        var ids = availableQueue(queue)
+        guard let track = current ?? ids.first.flatMap({ track(for: $0) }) else { return false }
+        if !ids.contains(track.id) { ids.insert(track.id, at: 0) }
+        let time = track.id == currentID && position.isFinite ? max(0, position) : 0
+        let session = ListeningSession(
+            name: name, queue: ids, trackID: track.id, position: time, shuffle: shuffle, repeatMode: repeatMode)
+        return storeListeningSessions([session] + savedListeningSessions)
+    }
+
+    @discardableResult
+    func renameListeningSession(_ id: UUID, name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let index = savedListeningSessions.firstIndex(where: { $0.id == id }) else { return false }
+        var sessions = savedListeningSessions
+        sessions[index].name = name
+        return storeListeningSessions(sessions)
+    }
+
+    func removeListeningSession(_ id: UUID) {
+        _ = storeListeningSessions(savedListeningSessions.filter { $0.id != id })
+    }
+
+    func loadListeningSession(_ id: UUID) async -> Bool {
+        guard !loading, !quitting, let session = savedListeningSessions.first(where: { $0.id == id }) else {
+            return false
+        }
+        var ids = availableQueue(session.queue)
+        guard let track = track(for: session.trackID) ?? ids.first.flatMap({ self.track(for: $0) }) else { return false }
+        if !ids.contains(track.id) { ids.insert(track.id, at: 0) }
+
+        pausePlayback()
+        player?.stop()
+        player = nil
+        airPlayPlayer.replaceCurrentItem(with: nil)
+        preparedOutput = nil
+        restoringQueue = true
+        currentID = track.id
+        position = session.offset(for: track)
+        shuffle = session.shuffle
+        repeatMode = min(2, max(0, session.repeatMode))
+        queue = ids
+        restoringQueue = false
+        rememberPlayback()
+        storeQueue()
+        updateNowPlaying()
+        updateActivity()
+        await outputController.release()
+        return true
+    }
+
+    private func storeListeningSessions(_ sessions: [ListeningSession]) -> Bool {
+        guard !saveBlocked, !listeningSessionsUnreadable else { return false }
+        do {
+            persistence.writeSmallFile("listening-sessions.json", data: try JSONEncoder().encode(sessions))
+            savedListeningSessions = sessions
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
     }
 
     private func scheduleQueueSave() {
@@ -823,6 +906,13 @@ final class LibraryStore: NSObject, ObservableObject {
         }
         if let (id, time) = savedPlayback { savedPlayback = (ids[id] ?? id, time) }
         if let old = savedQueue?.ids { savedQueue?.ids = old.map { ids[$0] ?? $0 } }
+        let sessions = savedListeningSessions.map { session in
+            var session = session
+            session.trackID = ids[session.trackID] ?? session.trackID
+            session.queue = session.queue.map { ids[$0] ?? $0 }
+            return session
+        }
+        if sessions != savedListeningSessions { _ = storeListeningSessions(sessions) }
         var remappedHistory = false
         for index in listeningHistory.indices {
             let id = listeningHistory[index].trackID

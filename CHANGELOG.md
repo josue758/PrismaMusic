@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.22.0
+
+- **Sesiones guardadas** permite ponerle nombre al orden de la cola, la canción actual, su posición y los modos de reproducción.
+- Puedes recuperar una sesión en pausa, cambiarle el nombre o borrarla desde el panel de la cola.
+
 ## 0.21.0
 
 - **Actualizar datos de audio** vuelve a leer los datos técnicos de las canciones seleccionadas o filtradas. Conserva las etiquetas, los favoritos y el historial.
