@@ -4,6 +4,40 @@ import XCTest
 @testable import PrismaMusic
 
 final class ListeningTests: XCTestCase {
+    @MainActor
+    func testRefreshingAudioDetailsUpdatesOnlySelectedTechnicalFields() async throws {
+        let state = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: state) }
+        let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/PrismaMusic/Resources/Demo/01-Orbita.m4a")
+        let url = state.appendingPathComponent("edited.m4a")
+        try FileManager.default.copyItem(at: sample, to: url)
+        let selected = Track(
+            url: url, title: "Título corregido", artist: "Artista corregido", album: "Álbum corregido",
+            genre: "Jazz", year: "2000", duration: 123, lyrics: "Letra guardada", favorite: true, playCount: 8)
+        var untouched = selected
+        untouched.url = state.appendingPathComponent("other.m4a")
+        let store = LibraryStore(directory: state, autoStart: false)
+        store.tracks = [selected, untouched]
+        let result = await store.refreshAudioDetails(ids: [selected.id]) { _, _ in }
+        XCTAssertEqual(result?.succeeded, 1)
+        XCTAssertNil(store.scanAudit)
+        let reopened = LibraryStore(directory: state, autoStart: false)
+        let refreshed = try XCTUnwrap(reopened.track(for: selected.id))
+        XCTAssertEqual(refreshed.codecLabel, "AAC")
+        XCTAssertEqual(refreshed.sampleRate, 22_050)
+        XCTAssertEqual(refreshed.channels, 1)
+        XCTAssertEqual(refreshed.title, selected.title)
+        XCTAssertEqual(refreshed.album, selected.album)
+        XCTAssertEqual(refreshed.lyrics, selected.lyrics)
+        XCTAssertEqual(refreshed.duration, selected.duration)
+        XCTAssertTrue(refreshed.favorite)
+        XCTAssertEqual(refreshed.playCount, selected.playCount)
+        XCTAssertEqual(reopened.track(for: untouched.id), untouched)
+        XCTAssertEqual(try Data(contentsOf: url), try Data(contentsOf: sample))
+    }
+
     func testAudioVerificationDecodesSupportedAudioAndReportsMissingAndInvalidFiles() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

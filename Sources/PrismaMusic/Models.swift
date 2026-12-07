@@ -219,17 +219,7 @@ enum MetadataReader {
         let audioTrack = try? await asset.loadTracks(withMediaType: .audio).first
         let rate = try? await audioTrack?.load(.estimatedDataRate)
         let facts = AudioFileFacts.read(url)
-        let codec: String
-        switch stream?.mFormatID {
-        case kAudioFormatMPEG4AAC: codec = "AAC"
-        case kAudioFormatAppleLossless: codec = "ALAC"
-        case kAudioFormatLinearPCM: codec = "PCM"
-        case kAudioFormatMPEGLayer3: codec = "MP3"
-        case kAudioFormatFLAC: codec = "FLAC"
-        default: codec = ""
-        }
-        let container = facts.container ?? (codec.isEmpty ? url.pathExtension.uppercased() : codec)
-        let format = codec.isEmpty || codec == container ? container : container + " · " + codec
+        let format = facts.format(streamID: stream?.mFormatID, fallback: url.pathExtension)
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         return Track(
             url: url,
@@ -262,6 +252,19 @@ struct AudioFileFacts {
     var container: String?
     var bitDepth: Int?
     var bitrate: Double?
+    func format(streamID: AudioFormatID?, fallback: String) -> String {
+        let codec: String
+        switch streamID {
+        case kAudioFormatMPEG4AAC: codec = "AAC"
+        case kAudioFormatAppleLossless: codec = "ALAC"
+        case kAudioFormatLinearPCM: codec = "PCM"
+        case kAudioFormatMPEGLayer3: codec = "MP3"
+        case kAudioFormatFLAC: codec = "FLAC"
+        default: codec = ""
+        }
+        let container = container ?? (codec.isEmpty ? fallback.uppercased() : codec)
+        return codec.isEmpty || codec == container ? container : container + " · " + codec
+    }
     static func read(_ url: URL) -> Self {
         var facts = Self()
         var file: AudioFileID?

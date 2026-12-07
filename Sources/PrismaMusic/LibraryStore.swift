@@ -1159,6 +1159,47 @@ final class LibraryStore: NSObject, ObservableObject {
     }
     func scanNewMusic() async { await scan(newOnly: true) }
 
+    var canRefreshAudioDetails: Bool {
+        !loading && !scanning && !writingFileTags && !relocatingSource && !quitting && !saveBlocked
+    }
+
+    func refreshAudioDetails(
+        ids: Set<String>, progress: @escaping @Sendable (AudioVerificationReport, String) async -> Void
+    ) async -> AudioVerificationReport? {
+        guard canRefreshAudioDetails else { return nil }
+        let selected = tracks.filter { ids.contains($0.id) }
+        guard !selected.isEmpty else { return nil }
+        scanning = true
+        scanDiscovered = selected.count
+        scanProcessed = 0
+        scanCancellation = ScanCancellation()
+        status = t("verifyMetadata")
+        var result: AudioVerificationReport?
+        let task = Task { @MainActor in
+            let worker = Task.detached(priority: .utility) {
+                await AudioFileVerification.run(selected, mode: .metadata, progress: progress)
+            }
+            let report = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: { worker.cancel() }
+            if !report.metadata.isEmpty {
+                tracks = tracks.map { track in report.metadata[track.id]?.applying(to: track) ?? track }
+                save()
+                do { try await persistence.flush() } catch { self.error = error.localizedDescription }
+            }
+            scanProcessed = report.checked
+            status = t(report.cancelled ? "scanCancelled" : "ready")
+            result = report
+        }
+        scanTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: { task.cancel() }
+        scanTask = nil
+        scanning = false
+        return result
+    }
+
     func checkForNewMusicInBackground() async {
         guard preferences.watchMusicFolders, preferences.hasCompletedWelcome,
             !loading, !scanning, !relocatingSource, !quitting, !sources.isEmpty

@@ -770,6 +770,9 @@ struct ContentView: View {
             Button(store.t("verifyAudio")) {
                 audioVerification = .init(tracks: store.filtered)
             }.disabled(store.filtered.isEmpty)
+            Button(store.t("verifyMetadata")) {
+                audioVerification = .init(tracks: store.filtered, mode: .metadata)
+            }.disabled(store.filtered.isEmpty || !store.canRefreshAudioDetails)
         } label: {
             Label(picked.isEmpty ? store.t("audioQuality") : picked, systemImage: "waveform")
                 .font(.system(size: 10)).lineLimit(1).frame(maxWidth: 110)

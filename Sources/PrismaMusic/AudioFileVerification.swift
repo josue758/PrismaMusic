@@ -4,6 +4,26 @@ import Foundation
 enum AudioVerificationMode: String, CaseIterable, Sendable {
     case quick = "verifyQuick"
     case complete = "verifyComplete"
+    case metadata = "verifyMetadata"
+}
+
+struct RefreshedAudioMetadata: Sendable {
+    let format: String
+    let sampleRate: Double
+    let channels: Int
+    let bitDepth: Int?
+    let bitrate: Double?
+
+    func applying(to track: Track) -> Track {
+        var track = track
+        let oldFormat = track.format
+        track.format = format
+        track.sampleRate = sampleRate
+        track.channels = channels
+        track.bitDepth = bitDepth
+        track.bitrate = bitrate ?? (oldFormat == format ? track.bitrate : nil)
+        return track
+    }
 }
 
 struct AudioVerificationReport: Sendable {
@@ -27,6 +47,7 @@ struct AudioVerificationReport: Sendable {
     var succeeded = 0
     var failed: Int { checked - succeeded }
     var issues: [Issue] = []
+    var metadata: [String: RefreshedAudioMetadata] = [:]
     var cancelled = false
 }
 
@@ -45,7 +66,7 @@ enum AudioFileVerification {
                 lastUpdate = now
             }
             do {
-                try verify(track.url, mode: mode)
+                if let metadata = try verify(track.url, mode: mode) { report.metadata[track.id] = metadata }
                 report.succeeded += 1
             } catch is CancellationError {
                 break
@@ -64,7 +85,7 @@ enum AudioFileVerification {
         return report
     }
 
-    private static func verify(_ url: URL, mode: AudioVerificationMode) throws {
+    private static func verify(_ url: URL, mode: AudioVerificationMode) throws -> RefreshedAudioMetadata? {
         try Task.checkCancellation()
         let file: AVAudioFile
         do {
@@ -95,6 +116,19 @@ enum AudioFileVerification {
         }
 
         try read()
+        if mode == .metadata {
+            let stream = file.fileFormat.streamDescription.pointee
+            guard stream.mSampleRate.isFinite, stream.mSampleRate > 0 else {
+                throw AudioVerificationReport.Reason.invalidAudio
+            }
+            let facts = AudioFileFacts.read(url)
+            try Task.checkCancellation()
+            return .init(
+                format: facts.format(streamID: stream.mFormatID, fallback: url.pathExtension),
+                sampleRate: stream.mSampleRate, channels: Int(stream.mChannelsPerFrame),
+                bitDepth: stream.mBitsPerChannel > 0 ? Int(stream.mBitsPerChannel) : facts.bitDepth,
+                bitrate: facts.bitrate)
+        }
         if mode == .quick {
             if file.framePosition < length {
                 try Task.checkCancellation()
@@ -105,5 +139,6 @@ enum AudioFileVerification {
             while file.framePosition < length { try read() }
         }
         try Task.checkCancellation()
+        return nil
     }
 }

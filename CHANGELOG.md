@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.21.0
+
+- **Actualizar datos de audio** vuelve a leer los datos técnicos de las canciones seleccionadas o filtradas. Conserva las etiquetas, los favoritos y el historial.
+- La actualización muestra el progreso y las incidencias. Si se detiene, se guardan los datos ya leídos.
+
 ## 0.20.0
 
 - **Verificar archivos** detecta pistas inaccesibles o con errores de decodificación en una fuente, un grupo de Análisis de audio o una selección de canciones.

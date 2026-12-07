@@ -145,6 +145,9 @@ struct LibrarySongList: View {
         }
         Button(store.t("exportPlaylist")) { store.exportPlaylist(selectedTracks) }
         Button(store.t("verifyAudio")) { audioVerification = .init(tracks: selectedTracks) }
+        Button(store.t("verifyMetadata")) {
+            audioVerification = .init(tracks: selectedTracks, mode: .metadata)
+        }.disabled(!store.canRefreshAudioDetails)
         Divider()
         Button(store.t("batchTags")) { batchEditing = true }.disabled(store.scanning)
     }

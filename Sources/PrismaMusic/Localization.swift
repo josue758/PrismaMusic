@@ -836,6 +836,13 @@ let translations: [String: [String]] = [
     "verifyMode": ["Modo de verificación", "Verification mode", "Modo de verificação"],
     "verifyQuick": ["Rápida", "Quick", "Rápida"],
     "verifyComplete": ["Completa", "Full", "Completa"],
+    "verifyMetadata": ["Actualizar datos de audio", "Refresh audio details", "Atualizar dados de áudio"],
+    "verifyMetadataNote": [
+        "Relee el formato, la frecuencia, los canales, los bits y el bitrate. Los archivos originales y las etiquetas se conservan.",
+        "Reads format, sample rate, channels, bit depth and bitrate. Original files and tags are preserved.",
+        "Relê formato, taxa de amostragem, canais, bits e bitrate. Os arquivos originais e as etiquetas são preservados.",
+    ],
+    "verifyRefreshed": ["Actualizados", "Refreshed", "Atualizados"],
     "verifyQuickNote": [
         "Abre cada archivo y decodifica muestras del comienzo y del final.",
         "Opens each file and decodes samples from the beginning and end.",
