@@ -172,6 +172,19 @@ final class LibraryStore: NSObject, ObservableObject {
     private let scanWorkerOverride: Int?
     private var maximumScanWorkers: Int { min(8, max(1, scanWorkerOverride ?? preferences.scanWorkers)) }
     private let persistence: LibraryPersistence
+    private let offlineStore: OfflineMusicStore
+    @Published private(set) var offlineTracks: [String: OfflineTrack] = [:] {
+        didSet { sectionQueries["offlineLibrary"] = nil }
+    }
+    @Published private(set) var offlineDownloading = false
+    @Published private(set) var offlineDone = 0
+    @Published private(set) var offlineTotal = 0
+    @Published private(set) var offlineFailures = 0
+    @Published private(set) var offlineMessage: String?
+    private var offlineTask: Task<Void, Never>?
+    private var offlineRemovingID: String?
+    private var offlinePathRemaps: [String: String] = [:]
+    private var playbackMediaURL: URL?
     private var saveBlocked = false
     private var quitting = false
     private var readyTask: Task<Void, Never>?
@@ -278,13 +291,13 @@ final class LibraryStore: NSObject, ObservableObject {
     }
     func readAlbumOrder(_ id: String) async {
         guard !writingFileTags, let album = albumCollection(id) else { return }
-        let pending = album.tracks.filter { $0.albumOrderRead != true }
+        let pending = album.tracks.filter { $0.albumOrderRead != true }.map { ($0.id, playbackTrack($0).url) }
         var positions: [String: (Int?, Int?)] = [:]
         await withTaskGroup(of: (String, Int?, Int?)?.self) { group in
             var next = 0
             func submit() {
                 guard next < pending.count, !Task.isCancelled else { return }
-                let file = pending[next].url
+                let (trackID, file) = pending[next]
                 next += 1
                 group.addTask {
                     guard
@@ -292,7 +305,7 @@ final class LibraryStore: NSObject, ObservableObject {
                             file, sidecars: ScannedAudioFile(url: file, modified: nil, sidecarsKnown: true)),
                         !Task.isCancelled
                     else { return nil }
-                    return (file.path, value.trackNumber, value.discNumber)
+                    return (trackID, value.trackNumber, value.discNumber)
                 }
             }
             for _ in 0..<min(2, pending.count) { submit() }
@@ -326,7 +339,12 @@ final class LibraryStore: NSObject, ObservableObject {
     }
     private var revision = 0
     @Published private(set) var appliedReplayGain: Float?
-    private var player: (any MusicPlayback)? { didSet { refreshAppliedReplayGain() } }
+    private var player: (any MusicPlayback)? {
+        didSet {
+            if player == nil { playbackMediaURL = nil }
+            refreshAppliedReplayGain()
+        }
+    }
     private var timer: Timer?
     @Published var queue: [String] = [] {
         didSet {
@@ -521,6 +539,8 @@ final class LibraryStore: NSObject, ObservableObject {
                 }
                 recentTracks = base
             }
+        } else if section == "offlineLibrary" {
+            base = tracksInCurrentOrder.filter { offlineTracks[$0.id] != nil }
         } else {
             let ordered = tracksInCurrentOrder
             base = section == "lossless" ? ordered.filter(\.isLossless) : ordered
@@ -582,6 +602,7 @@ final class LibraryStore: NSObject, ObservableObject {
         self.openAudioFile = openAudioFile ?? { url in try await AudioFileLoader.shared.open(url) }
         scanWorkerOverride = scanWorkers
         persistence = LibraryPersistence(directory: dataDirectory)
+        offlineStore = OfflineMusicStore(directory: dataDirectory.appendingPathComponent("OfflineAudio"))
         super.init()
         let defaults = UserDefaults.standard
         language = AppLanguage(rawValue: defaults.string(forKey: "language") ?? "es") ?? .es
@@ -682,6 +703,7 @@ final class LibraryStore: NSObject, ObservableObject {
                         savedQueue = queue
                     }
                     applyLoaded(snapshot, includeDemo: true)
+                    await loadOfflineMusic()
                 } catch {
                     saveBlocked = true
                     self.error = error.localizedDescription
@@ -921,6 +943,7 @@ final class LibraryStore: NSObject, ObservableObject {
             remappedHistory = true
         }
         if remappedHistory { saveListeningHistory() }
+        for (oldID, newID) in ids where oldID != newID { offlinePathRemaps[oldID] = newID }
     }
     func save() {
         guard !saveBlocked else { return }
@@ -934,6 +957,7 @@ final class LibraryStore: NSObject, ObservableObject {
         defer { quitting = false }
         cancelScan()
         cancelSourceRelocation()
+        cancelOfflineDownloads()
         if loading { await readyTask?.value }
         await scanTask?.value
         storeQueue()
@@ -954,6 +978,84 @@ final class LibraryStore: NSObject, ObservableObject {
         scopeURLs.removeAll()
     }
     func waitUntilReady() async { await readyTask?.value }
+    func loadOfflineMusic() async {
+        do {
+            offlineTracks = try await offlineStore.remap(offlinePathRemaps)
+            offlinePathRemaps.removeAll()
+        }
+        catch { offlineMessage = error.localizedDescription }
+    }
+
+    func canDownloadOffline(_ tracks: [Track]) -> Bool {
+        !loading && !quitting && !relocatingSource && !offlineDownloading && offlineRemovingID == nil
+            && tracks.contains { $0.sourceIsNetwork == true && offlineTracks[$0.id] == nil }
+    }
+
+    func downloadOffline(_ selection: [Track]) async {
+        guard canDownloadOffline(selection) else { return }
+        var seen = Set<String>()
+        let selected = selection.compactMap { track(for: $0.id) }.filter {
+            $0.sourceIsNetwork == true && offlineTracks[$0.id] == nil && seen.insert($0.id).inserted
+        }
+        guard !selected.isEmpty else { return }
+        offlineDownloading = true
+        offlineDone = 0
+        offlineTotal = selected.count
+        offlineFailures = 0
+        offlineMessage = nil
+        postFeedback("offlineSaving", detail: songCountText(selected.count), icon: "arrow.down.circle")
+        let task = Task { @MainActor in
+            for track in selected {
+                do {
+                    let entry = try await offlineStore.download(track)
+                    offlineTracks[track.id] = entry
+                } catch is CancellationError {
+                    offlineMessage = t("offlineCancelled")
+                    break
+                } catch {
+                    offlineFailures += 1
+                    offlineMessage = track.title + " · " + t(error.localizedDescription)
+                }
+                offlineDone += 1
+            }
+        }
+        offlineTask = task
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        offlineTask = nil
+        offlineDownloading = false
+        if offlineDone > offlineFailures {
+            postFeedback("offlineSaved", detail: songCountText(offlineDone - offlineFailures), icon: "arrow.down.circle")
+        }
+    }
+
+    func cancelOfflineDownloads() { offlineTask?.cancel() }
+
+    func canRemoveOffline(_ id: String) -> Bool {
+        !relocatingSource && !offlineDownloading && offlineRemovingID == nil
+            && offlineTracks[id] != nil && id != loadingTrackID
+            && !(id == currentID && player != nil)
+    }
+
+    func removeOffline(_ id: String) async {
+        guard canRemoveOffline(id) else { return }
+        offlineRemovingID = id
+        defer { offlineRemovingID = nil }
+        cancelSuccessor()
+        (player as? AudioPlayback)?.clearSuccessor()
+        do {
+            try await offlineStore.remove(id)
+            offlineTracks[id] = nil
+        } catch { offlineMessage = error.localizedDescription }
+    }
+
+    func playbackTrack(_ track: Track) -> Track {
+        guard offlineRemovingID != track.id, let entry = offlineTracks[track.id],
+            let url = entry.url(in: offlineStore.directory), FileManager.default.isReadableFile(atPath: url.path)
+        else { return track }
+        var cached = track
+        cached.url = url
+        return cached
+    }
     func clearFilters() {
         if !search.isEmpty { search = "" }
         clearLibraryFacets()
@@ -1017,6 +1119,7 @@ final class LibraryStore: NSObject, ObservableObject {
 
     func relocateSource(_ source: MusicSource, to destination: URL) async {
         guard !loading, !scanning, !writingFileTags, !relocatingSource, !quitting, !saveBlocked,
+            !offlineDownloading, offlineRemovingID == nil,
             let index = sources.firstIndex(of: source),
             destination.isFileURL, destination.path != source.url.path
         else { return }
@@ -1100,6 +1203,7 @@ final class LibraryStore: NSObject, ObservableObject {
         }
         sources[index] = replacement
         remapSource(source.url, to: destination, isNetwork: isNetwork)
+        await loadOfflineMusic()
         sourceStates[source.id] = "ready"
         save()
         do {
@@ -1171,7 +1275,7 @@ final class LibraryStore: NSObject, ObservableObject {
 
     func volumeUnmounted(_ url: URL) {
         guard isPlaying, !playbackLoading, let current,
-            SourceScanner.isWithin(current.url, source: url),
+            SourceScanner.isWithin(playbackMediaURL ?? current.url, source: url),
             let retry = reconnectRequest(for: current, position: position)
         else { return }
         offerPlaybackRecovery(retry)
@@ -1194,6 +1298,7 @@ final class LibraryStore: NSObject, ObservableObject {
 
     private func checkPlayingNASAfterWake() {
         guard isPlaying, !playbackLoading, let current,
+            playbackMediaURL == nil || playbackMediaURL == current.url,
             let retry = reconnectRequest(for: current, position: position)
         else { return }
         Task { [weak self] in
@@ -1948,9 +2053,11 @@ final class LibraryStore: NSObject, ObservableObject {
                 self.play(track, from: time, recordHistory: pending != nil && pending != self.currentID)
             } else if self.usingAirPlay, let track {
                 do {
-                    let audio = try self.makePlayer(track, file: nil, output: nil)
+                    let media = self.playbackTrack(track)
+                    let audio = try self.makePlayer(track, file: nil, output: nil, media: media)
                     audio.currentTime = time
                     self.player = audio
+                    self.playbackMediaURL = media.url
                 } catch { self.error = error.localizedDescription }
             }
             self.updateNowPlaying()
@@ -2020,9 +2127,10 @@ final class LibraryStore: NSObject, ObservableObject {
             do {
                 guard let self else { return }
                 let airPlay = self.usingAirPlay
-                let opened = airPlay ? nil : try await opener(track.url)
+                let media = self.playbackTrack(track)
+                let opened = airPlay ? nil : try await opener(media.url)
                 let readsGain = !airPlay && !self.directOutputActive && self.preferences.replayGain != .off
-                let gain = readsGain ? await Self.readReplayGain(track) : nil
+                let gain = readsGain ? await Self.readReplayGain(media) : nil
                 try Task.checkCancellation()
                 guard self.playbackRequest == token, !self.quitting, self.track(for: track.id) != nil else { return }
                 let previous = self.player
@@ -2050,7 +2158,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 }
                 try Task.checkCancellation()
                 guard self.playbackRequest == token else { return }
-                let audio = try self.makePlayer(track, file: opened?.file, output: output, gain: gain)
+                let audio = try self.makePlayer(track, file: opened?.file, output: output, gain: gain, media: media)
                 audio.currentTime = start.isFinite ? max(0, start) : 0
                 guard audio.play() else {
                     throw NSError(
@@ -2059,6 +2167,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 self.preparedOutput = output
                 previous?.stop()
                 self.player = audio
+                self.playbackMediaURL = media.url
                 self.gainTask?.cancel()
                 self.gainTask = nil
                 self.currentID = track.id
@@ -2191,12 +2300,12 @@ final class LibraryStore: NSObject, ObservableObject {
         }
     }
     private func makePlayer(
-        _ track: Track, file: AVAudioFile?, output: OutputPreparation?, gain: ReplayGain? = nil
+        _ track: Track, file: AVAudioFile?, output: OutputPreparation?, gain: ReplayGain? = nil, media: Track? = nil
     ) throws -> any MusicPlayback
     {
         let audio: any MusicPlayback
         if usingAirPlay {
-            audio = AirPlayPlayback(player: airPlayPlayer, track: track)
+            audio = AirPlayPlayback(player: airPlayPlayer, track: media ?? playbackTrack(track))
         } else if let file {
             let local = try AudioPlayback(file: file, output: output, replayGain: gain)
             local.setSpectrumEnabled(spectrumActive)
@@ -2224,6 +2333,7 @@ final class LibraryStore: NSObject, ObservableObject {
             self.updateNowPlaying()
             let message = self.t(error.localizedDescription)
             guard !self.playbackLoading,
+                self.playbackMediaURL == nil || self.playbackMediaURL == track.url,
                 let retry = self.reconnectRequest(for: track, position: self.position)
             else {
                 self.error = message
@@ -2266,7 +2376,9 @@ final class LibraryStore: NSObject, ObservableObject {
         updateActivity()
         updateNowPlaying()
         rememberPlayback()
-        if online && !track.isDemo && !attempted.contains(track.id) && (!track.hasLyrics || !track.hasArtwork) {
+        if online && (playbackMediaURL == nil || playbackMediaURL == track.url)
+            && !track.isDemo && !attempted.contains(track.id) && (!track.hasLyrics || !track.hasArtwork)
+        {
             attempted.insert(track.id)
             enrichmentTask?.cancel()
             enrichmentTask = Task { await enrich(track) }
@@ -2305,7 +2417,7 @@ final class LibraryStore: NSObject, ObservableObject {
             let audio = player as? AudioPlayback, !audio.direct
         else { return }
         gainTask = Task { [weak self, weak audio] in
-            let gain = await Self.readReplayGain(track)
+            let gain = await Self.readReplayGain(self?.playbackTrack(track) ?? track)
             guard let self, let audio, !Task.isCancelled, self.player === audio, self.currentID == track.id else {
                 return
             }
@@ -2358,13 +2470,14 @@ final class LibraryStore: NSObject, ObservableObject {
         successorAttempt = track.id
         let request = playbackRequest
         let loader = successorLoader
+        let media = playbackTrack(track)
         let normalize = preferences.replayGain != .off && !audio.direct
         successorTask = Task { [weak self, weak audio] in
             defer {
                 if !Task.isCancelled { self?.successorTask = nil }
             }
-            guard let opened = try? await loader.open(track.url) else { return }
-            let gain = normalize ? await Self.readReplayGain(track) : nil
+            guard let opened = try? await loader.open(media.url) else { return }
+            let gain = normalize ? await Self.readReplayGain(media) : nil
             guard let self, let audio, !Task.isCancelled, self.playbackRequest == request, self.currentID == currentID,
                 self.player === audio, self.isPlaying, self.successorTrack()?.id == track.id
             else { return }
@@ -2372,6 +2485,7 @@ final class LibraryStore: NSObject, ObservableObject {
                 guard let self, let audio, self.player === audio, let next = self.track(for: id) else { return }
                 self.cancelSuccessor()
                 self.currentID = id
+                self.playbackMediaURL = media.url
                 self.position = audio.currentTime
                 self.didStartTrack(next)
             }

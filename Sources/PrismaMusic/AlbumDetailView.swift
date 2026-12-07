@@ -33,6 +33,15 @@ struct AlbumDetailView: View {
                                     }.buttonStyle(.glass)
                                         .help(store.t("editAlbum"))
                                         .accessibilityLabel(store.t("editAlbum"))
+                                    if album.tracks.contains(where: { $0.sourceIsNetwork == true }) {
+                                        Button {
+                                            Task { await store.downloadOffline(album.tracks) }
+                                        } label: {
+                                            Image(systemName: "arrow.down.circle")
+                                        }.buttonStyle(.glass).help(store.t("offlineDownload"))
+                                            .accessibilityLabel(store.t("offlineDownload"))
+                                            .disabled(!store.canDownloadOffline(album.tracks))
+                                    }
                                 }
                                 HStack {
                                     ForEach(ArtistIdentity.names(album.artist), id: \.self) { name in

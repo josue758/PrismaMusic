@@ -223,6 +223,7 @@ struct ContentView: View {
                         nav("recent", "clock.arrow.circlepath")
                         nav("lossless", "waveform.badge.magnifyingglass")
                         nav("audioAudit", "chart.bar.xaxis")
+                        nav("offlineLibrary", "arrow.down.circle")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
@@ -446,7 +447,7 @@ struct ContentView: View {
     }
     private var library: some View {
         VStack(spacing: 12) {
-            if store.tracks.isEmpty && store.section != "recent" {
+            if store.tracks.isEmpty && store.section != "recent" && store.section != "offlineLibrary" {
                 ContentUnavailableView {
                     Label(store.t("empty"), systemImage: "music.note.house")
                 } description: {
@@ -526,10 +527,12 @@ struct ContentView: View {
                                         .vertical, 3)
                                 }.buttonStyle(.glassProminent).disabled(store.scanning)
                             }.padding(.top, 10)
+                            if store.section == "offlineLibrary" { OfflineMusicStatus() }
                             filterBar
                             if store.filtered.isEmpty {
                                 ContentUnavailableView {
-                                    Label(store.t("noResults"), systemImage: "music.note")
+                                    Label(store.t(store.section == "offlineLibrary" && !store.hasActiveFilters
+                                        ? "offlineEmpty" : "noResults"), systemImage: "music.note")
                                 } description: {
                                     Text(store.section.hasPrefix("playlist:") ? store.t("playlistEmpty") : "")
                                 } actions: {
@@ -892,6 +895,11 @@ struct TrackContextMenu: View {
         Button(store.t("play")) { store.play(track, in: store.filtered) }
         Button(store.t("playNext")) { store.enqueue(track, next: true) }.disabled(track.id == store.currentID)
         Button(store.t("addQueue")) { store.enqueue(track) }.disabled(track.id == store.currentID)
+        if track.sourceIsNetwork == true {
+            Button(store.t(store.offlineTracks[track.id] == nil ? "offlineDownload" : "offlineSaved")) {
+                Task { await store.downloadOffline([track]) }
+            }.disabled(!store.canDownloadOffline([track]))
+        }
         Divider()
         Menu(store.t("addToPlaylist")) {
             let manual = store.playlists.filter { $0.rules == nil }

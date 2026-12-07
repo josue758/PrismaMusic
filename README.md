@@ -5,9 +5,9 @@
 
 A native macOS music player for local collections and mounted NAS libraries. Built with Swift, SwiftUI, AVAudioEngine and Core Audio, with an artwork-driven Liquid Glass interface.
 
-**Apple Silicon · macOS 26+ · Stable 0.22.0**
+**Apple Silicon · macOS 26+ · Stable 0.23.0**
 
-[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.22.0) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
+[Download the app](https://github.com/josue758/PrismaMusic/releases/tag/v0.23.0) · [Guía en español](docs/USER_GUIDE.es.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation evidence](VALIDACION.md) · [Windows feature adaptation](docs/WINDOWS_PARITY.md)
 
 ## Try it
 
@@ -78,7 +78,7 @@ To run the same offline validation as CI, including a release build, signature c
 ./scripts/verify.sh
 ```
 
-For 0.22.0, **121 tests passed locally** and 12 optional checks were skipped. The run covered saving and reopening a listening session, restoring queue order and position in paused mode, and handling a saved track that has left the library. See [validation](VALIDACION.md) for earlier test runs and their scope.
+For 0.23.0, **122 tests passed locally** and 12 optional checks were skipped. Tests covered byte-preserving offline copies, reopening with the original unavailable, resolving playback to the local copy, and removing the copy while retaining the library entry. See [validation](VALIDACION.md) for earlier test runs and their scope.
 
 GitHub Actions runs this check on the standard [macOS 26 Apple Silicon runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), with read-only repository permissions and actions pinned to commit IDs. Each run retains its log and installer for 14 days.
 

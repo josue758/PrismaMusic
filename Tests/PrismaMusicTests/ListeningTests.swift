@@ -5,6 +5,52 @@ import XCTest
 
 final class ListeningTests: XCTestCase {
     @MainActor
+    func testOfflineCopySurvivesMissingOriginalAndKeepsOriginalTrackIdentity() async throws {
+        actor Opens {
+            var urls: [URL] = []
+            func record(_ url: URL) { urls.append(url) }
+        }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/PrismaMusic/Resources/Demo/01-Orbita.m4a")
+        let source = directory.appendingPathComponent("nas-copy.m4a")
+        try FileManager.default.copyItem(at: sample, to: source)
+        let track = Track(
+            url: source, title: "Pista del NAS", artist: "Prisma", album: "Pruebas", genre: "", year: "",
+            duration: 24, favorite: true, sourceIsNetwork: true)
+        let state = directory.appendingPathComponent("State")
+        let store = LibraryStore(directory: state, autoStart: false)
+        store.tracks = [track]
+        store.save()
+        await store.downloadOffline([track, track])
+        XCTAssertEqual(store.offlineDone, 1)
+        let cached = store.playbackTrack(track).url
+        XCTAssertNotEqual(cached, source)
+        XCTAssertEqual(try Data(contentsOf: cached), try Data(contentsOf: sample))
+        try await store.flushSaving()
+        try FileManager.default.removeItem(at: source)
+
+        let opens = Opens()
+        let reopened = LibraryStore(directory: state, autoStart: false, openAudioFile: { url in
+            await opens.record(url)
+            throw CocoaError(.fileReadUnknown)
+        })
+        await reopened.loadOfflineMusic()
+        reopened.navigateTo("offlineLibrary")
+        XCTAssertEqual(reopened.filtered.map(\.id), [track.id])
+        reopened.play(track)
+        await reopened.waitForPlaybackLoad()
+        let opened = await opens.urls
+        XCTAssertEqual(opened, [cached])
+        await reopened.removeOffline(track.id)
+        XCTAssertTrue(reopened.filtered.isEmpty)
+        XCTAssertEqual(reopened.track(for: track.id), track)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cached.path))
+    }
+
+    @MainActor
     func testSavedListeningSessionRestoresPausedQueueAndPosition() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

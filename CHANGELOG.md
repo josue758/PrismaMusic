@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.23.0
+
+- Guarda canciones y álbumes del NAS en el Mac y accede a ellos desde **Sin conexión**. La reproducción usa la copia local cuando está disponible.
+- Consulta cuánto espacio ocupan, detén las descargas pendientes o quita copias desde **Administrar copias**.
+
 ## 0.22.0
 
 - **Sesiones guardadas** permite ponerle nombre al orden de la cola, la canción actual, su posición y los modos de reproducción.

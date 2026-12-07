@@ -144,6 +144,8 @@ struct LibrarySongList: View {
             namingPlaylist = true
         }
         Button(store.t("exportPlaylist")) { store.exportPlaylist(selectedTracks) }
+        Button(store.t("offlineDownload")) { Task { await store.downloadOffline(selectedTracks) } }
+            .disabled(!store.canDownloadOffline(selectedTracks))
         Button(store.t("verifyAudio")) { audioVerification = .init(tracks: selectedTracks) }
         Button(store.t("verifyMetadata")) {
             audioVerification = .init(tracks: selectedTracks, mode: .metadata)
@@ -241,6 +243,10 @@ struct LibrarySongList: View {
             HStack(spacing: 7) {
                 Text(track.title).font(.system(size: 12, weight: .medium)).foregroundStyle(
                     store.currentID == track.id ? store.effectiveAccent : .primary)
+                if store.offlineTracks[track.id] != nil {
+                    Image(systemName: "arrow.down.circle.fill").font(.caption2).foregroundStyle(store.effectiveAccent)
+                        .help(store.t("offlineSaved"))
+                }
                 if store.preferences.showQuality && showsAlbumColumns { QualityBadge(track: track) }
             }
             Text(
